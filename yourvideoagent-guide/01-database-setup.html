@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Step 1: Database Setup - YourVideoAgent.com</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { color: #1e40af; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
+        h2 { color: #1e40af; margin-top: 30px; background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 4px solid #3b82f6; }
+        h3 { color: #dc2626; margin-top: 25px; }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+        .step {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d1fae5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .nav-buttons {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .nav-buttons a {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 8px;
+            margin: 0 10px;
+            font-weight: 500;
+        }
+        .nav-buttons a:hover { background: #2563eb; }
+        .nav-buttons a.prev { background: #6b7280; }
+        .nav-buttons a.prev:hover { background: #4b5563; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #e5e7eb;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background: #f9fafb;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Step 1: Database Setup - YourVideoAgent.com</h1>
+        
+        <div class="success">
+            <strong>🎯 Goal:</strong> Create a PostgreSQL database with optimized schema for interview transcription, AI analysis, and white-label multi-tenancy.
+        </div>
+
+        <h2>🗄️ Database Architecture Overview</h2>
+
+        <p>The YourVideoAgent database is designed around the core interview workflow with support for:</p>
+        <ul>
+            <li><strong>Multi-tenant Architecture:</strong> Client isolation and white-label support</li>
+            <li><strong>Real-time Transcription:</strong> Efficient storage for streaming transcript data</li>
+            <li><strong>AI Analysis:</strong> JSONB storage for flexible AI insights</li>
+            <li><strong>Performance:</strong> Optimized indexes for real-time queries</li>
+        </ul>
+
+        <h2>🏗️ Project Structure Setup</h2>
+
+        <div class="step">
+            <h3>1. Create Project Directory</h3>
+            <pre><code># Create the main project structure
+mkdir yourvideoagent
+cd yourvideoagent
+
+# Backend structure
+mkdir -p backend/{cmd/server,internal/{handlers,services,middleware,models},schema,queries,migrations}
+
+# Frontend structure  
+mkdir -p frontend/{src/{components,services,hooks,types},public}
+
+# Documentation and scripts
+mkdir -p {docs,scripts}</code></pre>
+        </div>
+
+        <h2>📋 Database Schema</h2>
+
+        <div class="step">
+            <h3>2. Core Tables Schema</h3>
+            <p>Create <code>backend/schema/001_core_tables.sql</code>:</p>
+            <pre><code>-- Enable UUID extension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Organizations/Clients table (White-label support)
+CREATE TABLE organizations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(255) NOT NULL,
+    slug VARCHAR(100) UNIQUE NOT NULL,
+    
+    -- White-label configuration
+    domain VARCHAR(255) UNIQUE,
+    subdomain VARCHAR(100) UNIQUE,
+    brand_name VARCHAR(255),
+    logo_url TEXT,
+    primary_color VARCHAR(7) DEFAULT '#3B82F6',
+    secondary_color VARCHAR(7) DEFAULT '#1E40AF',
+    custom_css TEXT,
+    
+    -- Subscription and limits
+    plan_type VARCHAR(50) DEFAULT 'basic',
+    max_monthly_interviews INTEGER DEFAULT 50,
+    interviews_used_this_month INTEGER DEFAULT 0,
+    
+    -- Status
+    is_active BOOLEAN DEFAULT TRUE,
+    trial_ends_at TIMESTAMPTZ,
+    
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Users table (Organization members)
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+    
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255),
+    name VARCHAR(255) NOT NULL,
+    role VARCHAR(50) DEFAULT 'member', -- admin, member, viewer
+    
+    -- Authentication
+    email_verified BOOLEAN DEFAULT FALSE,
+    email_verification_token VARCHAR(255),
+    password_reset_token VARCHAR(255),
+    password_reset_expires TIMESTAMPTZ,
+    
+    -- Preferences
+    preferences JSONB DEFAULT '{}',
+    
+    -- Status
+    is_active BOOLEAN DEFAULT TRUE,
+    last_login_at TIMESTAMPTZ,
+    
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Interview Sessions table
+CREATE TABLE interview_sessions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    
+    -- Session identification
+    interview_id VARCHAR(255) UNIQUE NOT NULL,
+    title VARCHAR(500),
+    description TEXT,
+    
+    -- Meeting details
+    meeting_url TEXT NOT NULL,
+    meeting_platform VARCHAR(100),
+    meeting_id VARCHAR(255),
+    
+    -- Recall.ai bot information
+    recall_bot_id VARCHAR(255),
+    recall_bot_status VARCHAR(50) DEFAULT 'pending',
+    recall_bot_join_time TIMESTAMPTZ,
+    recall_bot_leave_time TIMESTAMPTZ,
+    
+    -- Transcription configuration
+    transcription_provider VARCHAR(100) DEFAULT 'assembly_ai_v3_streaming',
+    language_code VARCHAR(10) DEFAULT 'en-US',
+    
+    -- Scheduling
+    scheduled_start_time TIMESTAMPTZ,
+    scheduled_end_time TIMESTAMPTZ,
+    actual_start_time TIMESTAMPTZ,
+    actual_end_time TIMESTAMPTZ,
+    
+    -- Status tracking
+    status VARCHAR(50) DEFAULT 'pending', -- pending, active, completed, failed, cancelled
+    
+    -- Security and access
+    security_token VARCHAR(255),
+    public_access BOOLEAN DEFAULT FALSE,
+    
+    -- Metadata
+    metadata JSONB DEFAULT '{}',
+    
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Interview Transcripts table (optimized for real-time inserts)
+CREATE TABLE interview_transcripts (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    interview_session_id UUID REFERENCES interview_sessions(id) ON DELETE CASCADE,
+    
+    -- Speaker information
+    speaker_id VARCHAR(255),
+    speaker_name VARCHAR(255),
+    speaker_email VARCHAR(255),
+    is_host BOOLEAN DEFAULT FALSE,
+    
+    -- Transcript content
+    content TEXT NOT NULL,
+    original_content TEXT, -- Before any processing
+    
+    -- Timing information
+    start_time_ms BIGINT, -- Milliseconds from interview start
+    end_time_ms BIGINT,
+    sequence_number INTEGER NOT NULL,
+    
+    -- Quality metrics
+    confidence_score DECIMAL(5,4), -- 0.0000 to 1.0000
+    word_count INTEGER,
+    
+    -- Processing information
+    is_final BOOLEAN DEFAULT FALSE,
+    is_partial BOOLEAN DEFAULT TRUE,
+    source VARCHAR(50) DEFAULT 'recall_ai', -- recall_ai, manual, imported
+    
+    -- Language and detection
+    language_code VARCHAR(10),
+    language_confidence DECIMAL(5,4),
+    
+    -- Webhook and processing metadata
+    webhook_id VARCHAR(255),
+    processed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- AI Analysis and Insights table
+CREATE TABLE interview_insights (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    interview_session_id UUID REFERENCES interview_sessions(id) ON DELETE CASCADE,
+    transcript_id UUID REFERENCES interview_transcripts(id) ON DELETE CASCADE,
+    
+    -- Insight classification
+    insight_type VARCHAR(100) NOT NULL, -- question_suggestion, response_analysis, behavioral_note, etc.
+    category VARCHAR(100), -- technical, behavioral, communication, etc.
+    priority INTEGER DEFAULT 5, -- 1-10 priority scale
+    
+    -- Content
+    title VARCHAR(500),
+    content TEXT NOT NULL,
+    summary TEXT,
+    
+    -- Scoring and confidence
+    confidence_score DECIMAL(5,4),
+    relevance_score DECIMAL(5,4),
+    
+    -- AI processing information
+    ai_model VARCHAR(100) DEFAULT 'gemini-pro',
+    processing_time_ms INTEGER,
+    
+    -- Context and metadata
+    context JSONB DEFAULT '{}',
+    tags TEXT[],
+    
+    -- Status
+    is_reviewed BOOLEAN DEFAULT FALSE,
+    reviewed_by UUID REFERENCES users(id),
+    reviewed_at TIMESTAMPTZ,
+    
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Interview Reports table
+CREATE TABLE interview_reports (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    interview_session_id UUID REFERENCES interview_sessions(id) ON DELETE CASCADE,
+    generated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    
+    -- Report metadata
+    report_type VARCHAR(100) DEFAULT 'comprehensive',
+    title VARCHAR(500),
+    
+    -- Report content (structured as JSONB for flexibility)
+    content JSONB NOT NULL,
+    
+    -- Summary and scoring
+    executive_summary TEXT,
+    overall_score DECIMAL(3,1), -- 0.0 to 10.0
+    
+    -- Structured assessments
+    strengths JSONB DEFAULT '[]',
+    weaknesses JSONB DEFAULT '[]',
+    recommendations JSONB DEFAULT '[]',
+    
+    -- File exports
+    pdf_url TEXT,
+    pdf_generated_at TIMESTAMPTZ,
+    
+    -- AI generation details
+    ai_model VARCHAR(100),
+    generation_time_ms INTEGER,
+    
+    -- Version control
+    version INTEGER DEFAULT 1,
+    is_current BOOLEAN DEFAULT TRUE,
+    
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>3. Performance Indexes</h3>
+            <p>Create <code>backend/schema/002_indexes.sql</code>:</p>
+            <pre><code>-- Organizations indexes
+CREATE INDEX idx_organizations_domain ON organizations(domain) WHERE domain IS NOT NULL;
+CREATE INDEX idx_organizations_subdomain ON organizations(subdomain) WHERE subdomain IS NOT NULL;
+CREATE INDEX idx_organizations_active ON organizations(is_active) WHERE is_active = TRUE;
+
+-- Users indexes
+CREATE INDEX idx_users_organization_id ON users(organization_id);
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_users_active ON users(organization_id, is_active) WHERE is_active = TRUE;
+
+-- Interview sessions indexes
+CREATE INDEX idx_interview_sessions_organization_id ON interview_sessions(organization_id);
+CREATE INDEX idx_interview_sessions_user_id ON interview_sessions(user_id);
+CREATE INDEX idx_interview_sessions_interview_id ON interview_sessions(interview_id);
+CREATE INDEX idx_interview_sessions_recall_bot_id ON interview_sessions(recall_bot_id) WHERE recall_bot_id IS NOT NULL;
+CREATE INDEX idx_interview_sessions_status ON interview_sessions(organization_id, status);
+CREATE INDEX idx_interview_sessions_scheduled ON interview_sessions(scheduled_start_time) WHERE scheduled_start_time IS NOT NULL;
+
+-- Transcripts indexes (optimized for real-time queries)
+CREATE INDEX idx_interview_transcripts_session_id ON interview_transcripts(interview_session_id);
+CREATE INDEX idx_interview_transcripts_sequence ON interview_transcripts(interview_session_id, sequence_number);
+CREATE INDEX idx_interview_transcripts_speaker ON interview_transcripts(interview_session_id, speaker_id);
+CREATE INDEX idx_interview_transcripts_final ON interview_transcripts(interview_session_id, is_final) WHERE is_final = TRUE;
+CREATE INDEX idx_interview_transcripts_created ON interview_transcripts(interview_session_id, created_at);
+
+-- Insights indexes
+CREATE INDEX idx_interview_insights_session_id ON interview_insights(interview_session_id);
+CREATE INDEX idx_interview_insights_transcript_id ON interview_insights(transcript_id);
+CREATE INDEX idx_interview_insights_type ON interview_insights(interview_session_id, insight_type);
+CREATE INDEX idx_interview_insights_priority ON interview_insights(interview_session_id, priority);
+
+-- Reports indexes
+CREATE INDEX idx_interview_reports_session_id ON interview_reports(interview_session_id);
+CREATE INDEX idx_interview_reports_current ON interview_reports(interview_session_id, is_current) WHERE is_current = TRUE;</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>4. Database Functions and Triggers</h3>
+            <p>Create <code>backend/schema/003_functions.sql</code>:</p>
+            <pre><code>-- Update timestamp function
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+-- Create updated_at triggers
+CREATE TRIGGER update_organizations_updated_at BEFORE UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_users_updated_at BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_interview_sessions_updated_at BEFORE UPDATE ON interview_sessions FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_interview_reports_updated_at BEFORE UPDATE ON interview_reports FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- Function to get organization by domain or subdomain
+CREATE OR REPLACE FUNCTION get_organization_by_domain(domain_input TEXT)
+RETURNS organizations AS $$
+DECLARE
+    org organizations%ROWTYPE;
+BEGIN
+    -- Try exact domain match first
+    SELECT * INTO org FROM organizations 
+    WHERE domain = domain_input AND is_active = TRUE;
+    
+    IF FOUND THEN
+        RETURN org;
+    END IF;
+    
+    -- Try subdomain match
+    SELECT * INTO org FROM organizations 
+    WHERE subdomain = split_part(domain_input, '.', 1) AND is_active = TRUE;
+    
+    RETURN org;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Function to increment monthly interview count
+CREATE OR REPLACE FUNCTION increment_organization_interview_count(org_id UUID)
+RETURNS BOOLEAN AS $$
+DECLARE
+    current_count INTEGER;
+    max_count INTEGER;
+BEGIN
+    SELECT interviews_used_this_month, max_monthly_interviews 
+    INTO current_count, max_count
+    FROM organizations 
+    WHERE id = org_id AND is_active = TRUE;
+    
+    IF NOT FOUND THEN
+        RETURN FALSE;
+    END IF;
+    
+    IF current_count >= max_count THEN
+        RETURN FALSE; -- Limit exceeded
+    END IF;
+    
+    UPDATE organizations 
+    SET interviews_used_this_month = interviews_used_this_month + 1
+    WHERE id = org_id;
+    
+    RETURN TRUE;
+END;
+$$ LANGUAGE plpgsql;</code></pre>
+        </div>
+
+        <h2>💾 Database Setup Commands</h2>
+
+        <div class="step">
+            <h3>5. PostgreSQL Installation and Setup</h3>
+            <pre><code># Install PostgreSQL (macOS with Homebrew)
+brew install postgresql
+brew services start postgresql
+
+# Create database
+createdb yourvideoagent
+
+# Connect to database
+psql yourvideoagent</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>6. Apply Schema Migrations</h3>
+            <pre><code># Apply all schema files in order
+psql yourvideoagent -f backend/schema/001_core_tables.sql
+psql yourvideoagent -f backend/schema/002_indexes.sql
+psql yourvideoagent -f backend/schema/003_functions.sql
+
+# Verify tables were created
+psql yourvideoagent -c "\dt"</code></pre>
+        </div>
+
+        <h2>🔧 Environment Configuration</h2>
+
+        <div class="step">
+            <h3>7. Database Environment Variables</h3>
+            <p>Create <code>backend/.env</code>:</p>
+            <pre><code># Database Configuration
+DATABASE_URL=postgres://username:password@localhost:5432/yourvideoagent?sslmode=disable
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=yourvideoagent
+DB_USER=username
+DB_PASSWORD=password
+DB_SSLMODE=disable
+
+# Connection Pool Settings
+DB_MAX_OPEN_CONNS=25
+DB_MAX_IDLE_CONNS=25
+DB_CONN_MAX_LIFETIME=5m
+
+# Application
+PORT=8080
+ENVIRONMENT=development
+
+# Recall.ai Configuration (from your existing setup)
+RECALL_AI_API_KEY=2aa9671e20a5d9d498a92a1720a483f52319b112
+RECALL_AI_BASE_URL=https://us-west-2.recall.ai/api/v1
+RECALL_AI_WEBHOOK_URL=http://localhost:8080/api/webhooks/recall/transcript
+
+# AI Configuration (from your existing setup) 
+GEMINI_API_KEY=AIzaSyDjcmrUfR1t5fve_hXeUcUlV0Sg2cQeQpU
+GOOGLE_AI_API_KEY=AIzaSyDjcmrUfR1t5fve_hXeUcUlV0Sg2cQeQpU
+
+# Default settings
+DEFAULT_TRANSCRIPTION_PROVIDER=assembly_ai_v3_streaming
+DEFAULT_LANGUAGE_CODE=en-US</code></pre>
+        </div>
+
+        <h2>📊 Sample Data for Testing</h2>
+
+        <div class="step">
+            <h3>8. Insert Test Data</h3>
+            <p>Create <code>backend/schema/004_sample_data.sql</code>:</p>
+            <pre><code>-- Sample organization for testing
+INSERT INTO organizations (
+    id,
+    name,
+    slug,
+    domain,
+    brand_name,
+    primary_color,
+    secondary_color,
+    plan_type,
+    max_monthly_interviews
+) VALUES (
+    uuid_generate_v4(),
+    'YourVideoAgent Demo',
+    'demo',
+    'demo.yourvideoagent.com',
+    'YourVideoAgent Demo',
+    '#3B82F6',
+    '#1E40AF',
+    'pro',
+    500
+);
+
+-- Sample user
+INSERT INTO users (
+    organization_id,
+    email,
+    name,
+    role,
+    email_verified,
+    is_active
+) VALUES (
+    (SELECT id FROM organizations WHERE slug = 'demo'),
+    'demo@yourvideoagent.com',
+    'Demo User',
+    'admin',
+    TRUE,
+    TRUE
+);</code></pre>
+
+            <pre><code># Apply sample data
+psql yourvideoagent -f backend/schema/004_sample_data.sql</code></pre>
+        </div>
+
+        <h2>✅ Verification Steps</h2>
+
+        <div class="success">
+            <h3>Database Setup Verification</h3>
+            <pre><code># Check all tables exist
+psql yourvideoagent -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public';"
+
+# Verify indexes
+psql yourvideoagent -c "SELECT indexname FROM pg_indexes WHERE schemaname = 'public';"
+
+# Test organization function
+psql yourvideoagent -c "SELECT * FROM get_organization_by_domain('demo.yourvideoagent.com');"
+
+# Check sample data
+psql yourvideoagent -c "SELECT o.name, u.email FROM organizations o JOIN users u ON o.id = u.organization_id;"</code></pre>
+        </div>
+
+        <div class="warning">
+            <strong>⚠️ Security Notes:</strong>
+            <ul>
+                <li>Change default database credentials in production</li>
+                <li>Use SSL connections for production databases</li>
+                <li>Set up regular backups with <code>pg_dump</code></li>
+                <li>Configure connection pooling for better performance</li>
+            </ul>
+        </div>
+
+        <div class="nav-buttons">
+            <a href="00-overview.html" class="prev">← Overview</a>
+            <a href="02-backend-core.html">Next: Backend Core →</a>
+        </div>
+
+        <div class="success">
+            <strong>✅ Step 1 Complete!</strong> Your PostgreSQL database is now set up with optimized schema for interview transcription, AI analysis, and white-label multi-tenancy. Ready for the Go backend implementation.
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Step 3: Recall.ai Integration - YourVideoAgent.com</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { color: #1e40af; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
+        h2 { color: #1e40af; margin-top: 30px; background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 4px solid #3b82f6; }
+        h3 { color: #dc2626; margin-top: 25px; }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+        .step {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d1fae5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .nav-buttons {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .nav-buttons a {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 8px;
+            margin: 0 10px;
+            font-weight: 500;
+        }
+        .nav-buttons a:hover { background: #2563eb; }
+        .nav-buttons a.prev { background: #6b7280; }
+        .nav-buttons a.prev:hover { background: #4b5563; }
+        .file-header {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 5px 5px 0 0;
+            margin-bottom: 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .tech-feature {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .tech-feature h4 { margin: 0 0 10px 0; color: #1e40af; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 Step 3: Recall.ai Integration - YourVideoAgent.com</h1>
+        
+        <div class="success">
+            <strong>🎯 Goal:</strong> Integrate Recall.ai service to create meeting bots that join interviews and stream transcripts via AssemblyAI to your backend in real-time.
+        </div>
+
+        <h2>🔧 Recall.ai Service Architecture</h2>
+
+        <div class="tech-feature">
+            <h4>📊 How Recall.ai Works with AssemblyAI</h4>
+            <ol>
+                <li><strong>Bot Creation:</strong> API call creates a bot for the meeting URL</li>
+                <li><strong>Meeting Join:</strong> Bot automatically joins the meeting (Zoom, Google Meet, Teams)</li>
+                <li><strong>Audio Capture:</strong> Bot captures audio stream from the meeting</li>
+                <li><strong>AssemblyAI Processing:</strong> Audio is sent to AssemblyAI for real-time transcription</li>
+                <li><strong>Webhook Delivery:</strong> Both partial and final transcripts sent to your webhook</li>
+                <li><strong>Real-time Updates:</strong> WebSocket broadcasts live transcripts to frontend</li>
+            </ol>
+        </div>
+
+        <h2>🚀 Recall.ai Service Implementation</h2>
+
+        <div class="step">
+            <h3>1. Core Recall.ai Service</h3>
+            <div class="file-header">backend/internal/services/recall_service.go</div>
+            <pre><code>package services
+
+import (
+    "bytes"
+    "context"
+    "encoding/json"
+    "fmt"
+    "io"
+    "log"
+    "net/http"
+    "time"
+
+    "yourvideoagent.com/internal/config"
+)
+
+type RecallService struct {
+    apiKey     string
+    baseURL    string
+    webhookURL string
+    httpClient *http.Client
+}
+
+// Bot creation request structures
+type CreateBotRequest struct {
+    MeetingURL        string              `json:"meeting_url"`
+    BotName           string              `json:"bot_name"`
+    TranscriptOptions *TranscriptOptions  `json:"transcription_options"`
+    ChatOptions       *ChatOptions        `json:"chat_options,omitempty"`
+    Metadata          map[string]string   `json:"metadata"`
+}
+
+type TranscriptOptions struct {
+    Provider                *TranscriptProvider `json:"provider"`
+    TranscriptOutputOptions *OutputOptions      `json:"transcript_output_options,omitempty"`
+}
+
+type TranscriptProvider struct {
+    AssemblyAI *AssemblyAIConfig `json:"assembly_ai,omitempty"`
+}
+
+type AssemblyAIConfig struct {
+    SpeakerLabels   bool   `json:"speaker_labels"`
+    SpeakerCount    int    `json:"speakers_expected,omitempty"`
+    LanguageCode    string `json:"language_code"`
+    WordBoost       []string `json:"word_boost,omitempty"`
+    Redact          []string `json:"redact,omitempty"`
+}
+
+type OutputOptions struct {
+    OutputType string `json:"output_type"` // "live_transcript", "final_transcript", "both"
+}
+
+type ChatOptions struct {
+    On bool `json:"on"`
+}
+
+// Bot response structures
+type BotResponse struct {
+    ID                string            `json:"id"`
+    Status            string            `json:"status"`
+    MeetingURL        string            `json:"meeting_url"`
+    BotName           string            `json:"bot_name"`
+    JoinAt            *time.Time        `json:"join_at"`
+    CreatedAt         time.Time         `json:"created_at"`
+    UpdatedAt         time.Time         `json:"updated_at"`
+    Metadata          map[string]string `json:"metadata"`
+    StatusChanges     []StatusChange    `json:"status_changes"`
+}
+
+type StatusChange struct {
+    Code      string    `json:"code"`
+    Message   string    `json:"message"`
+    CreatedAt time.Time `json:"created_at"`
+}
+
+// Webhook payload structures (what we receive from Recall.ai)
+type WebhookPayload struct {
+    Event string     `json:"event"`
+    Data  WebhookData `json:"data"`
+}
+
+type WebhookData struct {
+    Bot        BotInfo        `json:"bot"`
+    Transcript *TranscriptData `json:"transcript,omitempty"`
+}
+
+type BotInfo struct {
+    ID       string            `json:"id"`
+    Status   string            `json:"status"`
+    Metadata map[string]string `json:"metadata"`
+}
+
+type TranscriptData struct {
+    Words      []TranscriptWord `json:"words"`
+    Speaker    string           `json:"speaker"`
+    SpeakerID  int              `json:"speaker_id"`
+    StartTime  float64          `json:"start_time"`
+    EndTime    float64          `json:"end_time"`
+    Confidence float64          `json:"confidence"`
+    Text       string           `json:"text"`
+    IsFinal    bool             `json:"is_final"`
+}
+
+type TranscriptWord struct {
+    Text       string  `json:"text"`
+    StartTime  float64 `json:"start"`
+    EndTime    float64 `json:"end"`
+    Confidence float64 `json:"confidence"`
+    Speaker    string  `json:"speaker,omitempty"`
+    SpeakerID  int     `json:"speaker_id,omitempty"`
+}
+
+func NewRecallService(cfg *config.Config) *RecallService {
+    return &RecallService{
+        apiKey:     cfg.RecallAI.APIKey,
+        baseURL:    cfg.RecallAI.BaseURL,
+        webhookURL: cfg.RecallAI.WebhookURL,
+        httpClient: &http.Client{
+            Timeout: 30 * time.Second,
+        },
+    }
+}
+
+// CreateBot creates a new Recall.ai bot for meeting transcription
+func (r *RecallService) CreateBot(ctx context.Context, meetingURL, sessionID string, options *CreateBotOptions) (*BotResponse, error) {
+    log.Printf("[Recall.ai] Creating bot for meeting: %s, session: %s", meetingURL, sessionID)
+
+    // Configure AssemblyAI transcription with optimal settings
+    request := CreateBotRequest{
+        MeetingURL: meetingURL,
+        BotName:    fmt.Sprintf("YourVideoAgent Interview Assistant"),
+        TranscriptOptions: &TranscriptOptions{
+            Provider: &TranscriptProvider{
+                AssemblyAI: &AssemblyAIConfig{
+                    SpeakerLabels: true,
+                    SpeakerCount:  2, // Default for interviews
+                    LanguageCode:  options.LanguageCode,
+                    WordBoost:     options.WordBoost,
+                    Redact:        []string{"pii"}, // Redact personally identifiable information
+                },
+            },
+            TranscriptOutputOptions: &OutputOptions{
+                OutputType: "both", // Send both live and final transcripts
+            },
+        },
+        ChatOptions: &ChatOptions{
+            On: false, // Disable chat interactions
+        },
+        Metadata: map[string]string{
+            "session_id":    sessionID,
+            "service":       "yourvideoagent",
+            "webhook_url":   r.webhookURL,
+            "created_by":    "yourvideoagent_api",
+        },
+    }
+
+    // Serialize request
+    requestBody, err := json.Marshal(request)
+    if err != nil {
+        return nil, fmt.Errorf("failed to marshal request: %w", err)
+    }
+
+    // Create HTTP request
+    req, err := http.NewRequestWithContext(ctx, "POST", r.baseURL+"/bots", bytes.NewBuffer(requestBody))
+    if err != nil {
+        return nil, fmt.Errorf("failed to create request: %w", err)
+    }
+
+    req.Header.Set("Content-Type", "application/json")
+    req.Header.Set("Authorization", "Token "+r.apiKey)
+
+    // Send request
+    resp, err := r.httpClient.Do(req)
+    if err != nil {
+        return nil, fmt.Errorf("failed to send request: %w", err)
+    }
+    defer resp.Body.Close()
+
+    // Read response
+    responseBody, err := io.ReadAll(resp.Body)
+    if err != nil {
+        return nil, fmt.Errorf("failed to read response: %w", err)
+    }
+
+    if resp.StatusCode != http.StatusCreated {
+        return nil, fmt.Errorf("recall.ai API error: %d %s", resp.StatusCode, string(responseBody))
+    }
+
+    // Parse response
+    var botResponse BotResponse
+    if err := json.Unmarshal(responseBody, &botResponse); err != nil {
+        return nil, fmt.Errorf("failed to parse response: %w", err)
+    }
+
+    log.Printf("[Recall.ai] Bot created successfully: ID=%s, Status=%s", botResponse.ID, botResponse.Status)
+    return &botResponse, nil
+}
+
+// GetBot retrieves information about a specific bot
+func (r *RecallService) GetBot(ctx context.Context, botID string) (*BotResponse, error) {
+    req, err := http.NewRequestWithContext(ctx, "GET", r.baseURL+"/bots/"+botID, nil)
+    if err != nil {
+        return nil, fmt.Errorf("failed to create request: %w", err)
+    }
+
+    req.Header.Set("Authorization", "Token "+r.apiKey)
+
+    resp, err := r.httpClient.Do(req)
+    if err != nil {
+        return nil, fmt.Errorf("failed to send request: %w", err)
+    }
+    defer resp.Body.Close()
+
+    responseBody, err := io.ReadAll(resp.Body)
+    if err != nil {
+        return nil, fmt.Errorf("failed to read response: %w", err)
+    }
+
+    if resp.StatusCode != http.StatusOK {
+        return nil, fmt.Errorf("recall.ai API error: %d %s", resp.StatusCode, string(responseBody))
+    }
+
+    var botResponse BotResponse
+    if err := json.Unmarshal(responseBody, &botResponse); err != nil {
+        return nil, fmt.Errorf("failed to parse response: %w", err)
+    }
+
+    return &botResponse, nil
+}
+
+// StopBot stops a running bot
+func (r *RecallService) StopBot(ctx context.Context, botID string) error {
+    log.Printf("[Recall.ai] Stopping bot: %s", botID)
+
+    req, err := http.NewRequestWithContext(ctx, "DELETE", r.baseURL+"/bots/"+botID, nil)
+    if err != nil {
+        return fmt.Errorf("failed to create request: %w", err)
+    }
+
+    req.Header.Set("Authorization", "Token "+r.apiKey)
+
+    resp, err := r.httpClient.Do(req)
+    if err != nil {
+        return fmt.Errorf("failed to send request: %w", err)
+    }
+    defer resp.Body.Close()
+
+    if resp.StatusCode != http.StatusNoContent {
+        responseBody, _ := io.ReadAll(resp.Body)
+        return fmt.Errorf("recall.ai API error: %d %s", resp.StatusCode, string(responseBody))
+    }
+
+    log.Printf("[Recall.ai] Bot stopped successfully: %s", botID)
+    return nil
+}
+
+// ValidateWebhookPayload validates and parses webhook payload from Recall.ai
+func (r *RecallService) ValidateWebhookPayload(body []byte) (*WebhookPayload, error) {
+    var payload WebhookPayload
+    if err := json.Unmarshal(body, &payload); err != nil {
+        return nil, fmt.Errorf("failed to parse webhook payload: %w", err)
+    }
+
+    // Basic validation
+    if payload.Event == "" {
+        return nil, fmt.Errorf("webhook payload missing event type")
+    }
+
+    if payload.Data.Bot.ID == "" {
+        return nil, fmt.Errorf("webhook payload missing bot ID")
+    }
+
+    return &payload, nil
+}
+
+// FormatTranscriptText formats transcript words into readable text
+func (r *RecallService) FormatTranscriptText(words []TranscriptWord) string {
+    if len(words) == 0 {
+        return ""
+    }
+
+    var text string
+    for i, word := range words {
+        if i > 0 {
+            text += " "
+        }
+        text += word.Text
+    }
+
+    return text
+}
+
+// CreateBotOptions provides configuration options for bot creation
+type CreateBotOptions struct {
+    LanguageCode string
+    WordBoost    []string
+    SpeakerCount int
+}
+
+// GetDefaultBotOptions returns sensible defaults for interview bots
+func GetDefaultBotOptions() *CreateBotOptions {
+    return &CreateBotOptions{
+        LanguageCode: "en_us",
+        WordBoost:    []string{"interview", "candidate", "experience", "skills", "technical", "behavioral"},
+        SpeakerCount: 2,
+    }
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>2. Interview Service Integration</h3>
+            <div class="file-header">backend/internal/services/interview_service.go</div>
+            <pre><code>package services
+
+import (
+    "context"
+    "fmt"
+    "log"
+    "time"
+
+    "github.com/google/uuid"
+    "yourvideoagent.com/internal/config"
+    "yourvideoagent.com/internal/db"
+)
+
+type InterviewService struct {
+    db         *db.Queries
+    recallSvc  *RecallService
+    config     *config.Config
+}
+
+type CreateInterviewRequest struct {
+    OrganizationID uuid.UUID `json:"organization_id"`
+    UserID         uuid.UUID `json:"user_id"`
+    Title          string    `json:"title"`
+    MeetingURL     string    `json:"meeting_url"`
+    LanguageCode   string    `json:"language_code,omitempty"`
+    ScheduledStart *time.Time `json:"scheduled_start,omitempty"`
+}
+
+type InterviewSession struct {
+    ID           uuid.UUID  `json:"id"`
+    InterviewID  string     `json:"interview_id"`
+    Title        string     `json:"title"`
+    MeetingURL   string     `json:"meeting_url"`
+    Status       string     `json:"status"`
+    BotID        *string    `json:"bot_id,omitempty"`
+    BotStatus    string     `json:"bot_status"`
+    CreatedAt    time.Time  `json:"created_at"`
+    ScheduledAt  *time.Time `json:"scheduled_at,omitempty"`
+    StartedAt    *time.Time `json:"started_at,omitempty"`
+    EndedAt      *time.Time `json:"ended_at,omitempty"`
+}
+
+func NewInterviewService(database *db.Queries, recallSvc *RecallService, cfg *config.Config) *InterviewService {
+    return &InterviewService{
+        db:        database,
+        recallSvc: recallSvc,
+        config:    cfg,
+    }
+}
+
+// CreateInterview creates a new interview session
+func (s *InterviewService) CreateInterview(ctx context.Context, req *CreateInterviewRequest) (*InterviewSession, error) {
+    // Generate unique interview ID
+    interviewID := fmt.Sprintf("interview_%d", time.Now().Unix())
+
+    // Create database record
+    session, err := s.db.CreateInterviewSession(ctx, db.CreateInterviewSessionParams{
+        OrganizationID:       req.OrganizationID,
+        UserID:              uuid.NullUUID{UUID: req.UserID, Valid: true},
+        InterviewID:         interviewID,
+        Title:               sql.NullString{String: req.Title, Valid: req.Title != ""},
+        MeetingUrl:          req.MeetingURL,
+        TranscriptionProvider: s.config.DefaultTranscriptionProvider,
+        LanguageCode:        req.LanguageCode,
+        ScheduledStartTime:  sql.NullTime{Time: *req.ScheduledStart, Valid: req.ScheduledStart != nil},
+        Status:              "pending",
+    })
+    if err != nil {
+        return nil, fmt.Errorf("failed to create interview session: %w", err)
+    }
+
+    log.Printf("[Interview] Created session: %s (%s)", session.InterviewID, session.ID)
+
+    return &InterviewSession{
+        ID:          session.ID,
+        InterviewID: session.InterviewID,
+        Title:       session.Title.String,
+        MeetingURL:  session.MeetingUrl,
+        Status:      session.Status,
+        BotStatus:   session.RecallBotStatus,
+        CreatedAt:   session.CreatedAt,
+        ScheduledAt: &session.ScheduledStartTime.Time,
+    }, nil
+}
+
+// StartInterview starts the Recall.ai bot for an interview
+func (s *InterviewService) StartInterview(ctx context.Context, sessionID uuid.UUID) (*InterviewSession, error) {
+    // Get interview session
+    session, err := s.db.GetInterviewSessionByID(ctx, sessionID)
+    if err != nil {
+        return nil, fmt.Errorf("interview session not found: %w", err)
+    }
+
+    if session.Status == "active" {
+        return nil, fmt.Errorf("interview is already active")
+    }
+
+    log.Printf("[Interview] Starting interview: %s", session.InterviewID)
+
+    // Create Recall.ai bot
+    botOptions := GetDefaultBotOptions()
+    if session.LanguageCode != "" {
+        botOptions.LanguageCode = session.LanguageCode
+    }
+
+    bot, err := s.recallSvc.CreateBot(ctx, session.MeetingUrl, session.InterviewID, botOptions)
+    if err != nil {
+        return nil, fmt.Errorf("failed to create recall bot: %w", err)
+    }
+
+    // Update session with bot information
+    updatedSession, err := s.db.UpdateInterviewSessionBotInfo(ctx, db.UpdateInterviewSessionBotInfoParams{
+        ID:              session.ID,
+        RecallBotID:     sql.NullString{String: bot.ID, Valid: true},
+        RecallBotStatus: "joining",
+    })
+    if err != nil {
+        return nil, fmt.Errorf("failed to update session bot info: %w", err)
+    }
+
+    // Update status to active
+    updatedSession, err = s.db.UpdateInterviewSessionStatus(ctx, db.UpdateInterviewSessionStatusParams{
+        ID:     session.ID,
+        Status: "active",
+    })
+    if err != nil {
+        return nil, fmt.Errorf("failed to update session status: %w", err)
+    }
+
+    log.Printf("[Interview] Interview started successfully: %s (Bot: %s)", session.InterviewID, bot.ID)
+
+    return &InterviewSession{
+        ID:          updatedSession.ID,
+        InterviewID: updatedSession.InterviewID,
+        Title:       updatedSession.Title.String,
+        MeetingURL:  updatedSession.MeetingUrl,
+        Status:      updatedSession.Status,
+        BotID:       &bot.ID,
+        BotStatus:   updatedSession.RecallBotStatus,
+        CreatedAt:   updatedSession.CreatedAt,
+        StartedAt:   &updatedSession.ActualStartTime.Time,
+    }, nil
+}
+
+// StopInterview stops the interview and Recall.ai bot
+func (s *InterviewService) StopInterview(ctx context.Context, sessionID uuid.UUID) error {
+    // Get interview session
+    session, err := s.db.GetInterviewSessionByID(ctx, sessionID)
+    if err != nil {
+        return fmt.Errorf("interview session not found: %w", err)
+    }
+
+    if session.Status == "completed" {
+        return fmt.Errorf("interview is already completed")
+    }
+
+    log.Printf("[Interview] Stopping interview: %s", session.InterviewID)
+
+    // Stop Recall.ai bot if it exists
+    if session.RecallBotID.Valid {
+        if err := s.recallSvc.StopBot(ctx, session.RecallBotID.String); err != nil {
+            log.Printf("[Interview] Warning: Failed to stop recall bot %s: %v", session.RecallBotID.String, err)
+            // Don't fail the entire operation if bot stopping fails
+        }
+    }
+
+    // Update session status
+    now := time.Now()
+    _, err = s.db.UpdateInterviewSessionTiming(ctx, db.UpdateInterviewSessionTimingParams{
+        ID:             session.ID,
+        ActualStartTime: session.ActualStartTime,
+        ActualEndTime:   sql.NullTime{Time: now, Valid: true},
+    })
+    if err != nil {
+        return fmt.Errorf("failed to update session timing: %w", err)
+    }
+
+    _, err = s.db.UpdateInterviewSessionStatus(ctx, db.UpdateInterviewSessionStatusParams{
+        ID:     session.ID,
+        Status: "completed",
+    })
+    if err != nil {
+        return fmt.Errorf("failed to update session status: %w", err)
+    }
+
+    log.Printf("[Interview] Interview stopped successfully: %s", session.InterviewID)
+    return nil
+}
+
+// GetInterviewStatus returns the current status of an interview
+func (s *InterviewService) GetInterviewStatus(ctx context.Context, sessionID uuid.UUID) (*InterviewSession, error) {
+    session, err := s.db.GetInterviewSessionByID(ctx, sessionID)
+    if err != nil {
+        return nil, fmt.Errorf("interview session not found: %w", err)
+    }
+
+    // If we have a bot ID, get current bot status from Recall.ai
+    var botStatus string = session.RecallBotStatus
+    if session.RecallBotID.Valid {
+        bot, err := s.recallSvc.GetBot(ctx, session.RecallBotID.String)
+        if err != nil {
+            log.Printf("[Interview] Warning: Failed to get bot status: %v", err)
+        } else {
+            botStatus = bot.Status
+            // Update bot status in database if changed
+            if botStatus != session.RecallBotStatus {
+                _, err = s.db.UpdateInterviewSessionBotInfo(ctx, db.UpdateInterviewSessionBotInfoParams{
+                    ID:              session.ID,
+                    RecallBotID:     session.RecallBotID,
+                    RecallBotStatus: botStatus,
+                })
+                if err != nil {
+                    log.Printf("[Interview] Warning: Failed to update bot status: %v", err)
+                }
+            }
+        }
+    }
+
+    return &InterviewSession{
+        ID:          session.ID,
+        InterviewID: session.InterviewID,
+        Title:       session.Title.String,
+        MeetingURL:  session.MeetingUrl,
+        Status:      session.Status,
+        BotID:       &session.RecallBotID.String,
+        BotStatus:   botStatus,
+        CreatedAt:   session.CreatedAt,
+        ScheduledAt: &session.ScheduledStartTime.Time,
+        StartedAt:   &session.ActualStartTime.Time,
+        EndedAt:     &session.ActualEndTime.Time,
+    }, nil
+}
+
+// ListInterviews returns a list of interviews for an organization
+func (s *InterviewService) ListInterviews(ctx context.Context, organizationID uuid.UUID, limit, offset int32) ([]*InterviewSession, error) {
+    sessions, err := s.db.GetInterviewSessionsByOrganization(ctx, db.GetInterviewSessionsByOrganizationParams{
+        OrganizationID: organizationID,
+        Limit:          limit,
+        Offset:         offset,
+    })
+    if err != nil {
+        return nil, fmt.Errorf("failed to get interview sessions: %w", err)
+    }
+
+    var interviews []*InterviewSession
+    for _, session := range sessions {
+        interviews = append(interviews, &InterviewSession{
+            ID:          session.ID,
+            InterviewID: session.InterviewID,
+            Title:       session.Title.String,
+            MeetingURL:  session.MeetingUrl,
+            Status:      session.Status,
+            BotStatus:   session.RecallBotStatus,
+            CreatedAt:   session.CreatedAt,
+            ScheduledAt: &session.ScheduledStartTime.Time,
+            StartedAt:   &session.ActualStartTime.Time,
+            EndedAt:     &session.ActualEndTime.Time,
+        })
+    }
+
+    return interviews, nil
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>3. Update Server Routes with Interview Handlers</h3>
+            <p>Add these handler implementations to <code>backend/internal/server/router.go</code>:</p>
+            <pre><code>// Add to the Server struct
+type Server struct {
+    config         *config.Config
+    database       *database.DatabaseConnection
+    router         *mux.Router
+    recallService  *services.RecallService
+    interviewService *services.InterviewService
+}
+
+// Update NewServer function
+func NewServer(cfg *config.Config, db *database.DatabaseConnection) *Server {
+    recallSvc := services.NewRecallService(cfg)
+    interviewSvc := services.NewInterviewService(db.Queries, recallSvc, cfg)
+
+    s := &Server{
+        config:          cfg,
+        database:        db,
+        router:          mux.NewRouter(),
+        recallService:   recallSvc,
+        interviewService: interviewSvc,
+    }
+
+    s.setupMiddleware()
+    s.setupRoutes()
+
+    return s
+}
+
+// Implement interview handlers
+func (s *Server) createInterviewSessionHandler(w http.ResponseWriter, r *http.Request) {
+    var req services.CreateInterviewRequest
+    if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+        http.Error(w, "Invalid request body", http.StatusBadRequest)
+        return
+    }
+
+    // Get organization from context (set by middleware)
+    org, ok := r.Context().Value(middleware.OrganizationKey).(db.Organization)
+    if ok {
+        req.OrganizationID = org.ID
+    }
+
+    interview, err := s.interviewService.CreateInterview(r.Context(), &req)
+    if err != nil {
+        log.Printf("Failed to create interview: %v", err)
+        http.Error(w, "Failed to create interview", http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(interview)
+}
+
+func (s *Server) startInterviewHandler(w http.ResponseWriter, r *http.Request) {
+    vars := mux.Vars(r)
+    sessionID, err := uuid.Parse(vars["id"])
+    if err != nil {
+        http.Error(w, "Invalid session ID", http.StatusBadRequest)
+        return
+    }
+
+    interview, err := s.interviewService.StartInterview(r.Context(), sessionID)
+    if err != nil {
+        log.Printf("Failed to start interview: %v", err)
+        http.Error(w, "Failed to start interview", http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(interview)
+}
+
+func (s *Server) stopInterviewHandler(w http.ResponseWriter, r *http.Request) {
+    vars := mux.Vars(r)
+    sessionID, err := uuid.Parse(vars["id"])
+    if err != nil {
+        http.Error(w, "Invalid session ID", http.StatusBadRequest)
+        return
+    }
+
+    if err := s.interviewService.StopInterview(r.Context(), sessionID); err != nil {
+        log.Printf("Failed to stop interview: %v", err)
+        http.Error(w, "Failed to stop interview", http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusOK)
+    json.NewEncoder(w).Encode(map[string]string{"status": "stopped"})
+}
+
+func (s *Server) getInterviewStatusHandler(w http.ResponseWriter, r *http.Request) {
+    vars := mux.Vars(r)
+    sessionID, err := uuid.Parse(vars["id"])
+    if err != nil {
+        http.Error(w, "Invalid session ID", http.StatusBadRequest)
+        return
+    }
+
+    interview, err := s.interviewService.GetInterviewStatus(r.Context(), sessionID)
+    if err != nil {
+        log.Printf("Failed to get interview status: %v", err)
+        http.Error(w, "Failed to get interview status", http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(interview)
+}</code></pre>
+        </div>
+
+        <h2>🔗 Testing Recall.ai Integration</h2>
+
+        <div class="step">
+            <h3>4. Test the Integration</h3>
+            <pre><code># 1. Start your backend server
+go run cmd/server/main.go
+
+# 2. Create a test interview session
+curl -X POST http://localhost:8080/api/interviews \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer test-token" \
+  -d '{
+    "title": "Test Interview",
+    "meeting_url": "https://meet.google.com/abc-defg-hij",
+    "language_code": "en-US"
+  }'
+
+# 3. Start the interview (this will create the Recall.ai bot)
+curl -X POST http://localhost:8080/api/interviews/{SESSION_ID}/start \
+  -H "Authorization: Bearer test-token"
+
+# 4. Check interview status
+curl http://localhost:8080/api/interviews/{SESSION_ID}/status \
+  -H "Authorization: Bearer test-token"</code></pre>
+        </div>
+
+        <div class="success">
+            <h3>✅ What Should Happen</h3>
+            <ol>
+                <li><strong>Interview Creation:</strong> Database record created with "pending" status</li>
+                <li><strong>Bot Creation:</strong> Recall.ai bot created and starts joining the meeting</li>
+                <li><strong>Status Updates:</strong> Session status changes to "active", bot status shows "joining" then "in_meeting"</li>
+                <li><strong>Webhook Ready:</strong> Your webhook endpoint is registered with Recall.ai</li>
+                <li><strong>Meeting Join:</strong> Bot appears in the Google Meet/Zoom as "YourVideoAgent Interview Assistant"</li>
+            </ol>
+        </div>
+
+        <div class="warning">
+            <strong>⚠️ Important Notes:</strong>
+            <ul>
+                <li><strong>Webhook URL:</strong> Must be publicly accessible (use ngrok for local testing)</li>
+                <li><strong>Meeting Platform:</strong> Works with Google Meet, Zoom, Microsoft Teams</li>
+                <li><strong>Bot Joining:</strong> Takes 10-30 seconds for bot to join meeting</li>
+                <li><strong>AssemblyAI Processing:</strong> Transcripts will start flowing once bot joins and detects audio</li>
+                <li><strong>API Keys:</strong> Ensure your Recall.ai API key is valid and has sufficient credits</li>
+            </ul>
+        </div>
+
+        <div class="step">
+            <h3>5. Set Up Webhook for Local Development</h3>
+            <pre><code># Install ngrok for webhook testing
+brew install ngrok
+
+# Expose local server publicly
+ngrok http 8080
+
+# Update your .env with the ngrok URL
+RECALL_AI_WEBHOOK_URL=https://your-ngrok-url.ngrok.io/api/webhooks/recall/transcript
+
+# Restart your server
+go run cmd/server/main.go</code></pre>
+        </div>
+
+        <div class="nav-buttons">
+            <a href="02-backend-core.html" class="prev">← Backend Core</a>
+            <a href="04-webhook-handler.html">Next: Webhook Handler →</a>
+        </div>
+
+        <div class="success">
+            <strong>✅ Step 3 Complete!</strong> Recall.ai integration is now working! Your backend can create meeting bots that join interviews and prepare to receive transcripts from AssemblyAI. Next, we'll implement the webhook handler to process incoming transcript data.
+        </div>
+    </div>
+</body>
+</html>

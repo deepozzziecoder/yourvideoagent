@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Step 10: Production Deployment - YourVideoAgent.com</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { color: #1e40af; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
+        h2 { color: #1e40af; margin-top: 30px; background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 4px solid #3b82f6; }
+        h3 { color: #dc2626; margin-top: 25px; }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+        .step {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d1fae5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .nav-buttons {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .nav-buttons a {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 8px;
+            margin: 0 10px;
+            font-weight: 500;
+        }
+        .nav-buttons a:hover { background: #2563eb; }
+        .nav-buttons a.prev { background: #6b7280; }
+        .nav-buttons a.prev:hover { background: #4b5563; }
+        .file-header {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 5px 5px 0 0;
+            margin-bottom: 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .deploy-option {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .env-var {
+            background: #f1f5f9;
+            border-left: 3px solid #64748b;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Step 10: Production Deployment - YourVideoAgent.com</h1>
+        
+        <div class="success">
+            <strong>🎯 Goal:</strong> Deploy YourVideoAgent.com to production with proper infrastructure, security, monitoring, and scalability for multi-tenant SaaS operation.
+        </div>
+
+        <h2>🏗️ Production Architecture</h2>
+
+        <div class="deploy-option">
+            <h3>📊 Recommended Infrastructure</h3>
+            <ul>
+                <li><strong>Application:</strong> VPS/Cloud Server (DigitalOcean, Linode, AWS EC2)</li>
+                <li><strong>Database:</strong> Managed PostgreSQL (DigitalOcean Managed Database, AWS RDS)</li>
+                <li><strong>CDN:</strong> Cloudflare for static assets and SSL termination</li>
+                <li><strong>Domain:</strong> Custom domain with wildcard SSL for subdomains</li>
+                <li><strong>Monitoring:</strong> Uptime monitoring and error tracking</li>
+                <li><strong>Backups:</strong> Automated database and file backups</li>
+            </ul>
+        </div>
+
+        <h2>🔧 Production Configuration</h2>
+
+        <div class="step">
+            <h3>1. Environment Configuration</h3>
+            <div class="file-header">backend/.env.production</div>
+            <pre><code># Server Configuration
+PORT=8080
+ENV=production
+DEBUG=false
+
+# Database
+DATABASE_URL=postgresql://username:password@your-db-host:5432/yourvideoagent_prod?sslmode=require
+
+# API Keys
+RECALL_API_KEY=your_recall_production_api_key
+ASSEMBLY_AI_API_KEY=your_assembly_ai_production_api_key
+GEMINI_API_KEY=your_gemini_production_api_key
+
+# Security
+JWT_SECRET=your_very_secure_jwt_secret_min_256_bits
+WEBHOOK_SECRET=your_webhook_validation_secret
+
+# CORS
+ALLOWED_ORIGINS=https://yourvideoagent.com,https://*.yourvideoagent.com
+
+# Rate Limiting
+RATE_LIMIT_REQUESTS_PER_MINUTE=100
+RATE_LIMIT_WINDOW_MINUTES=15
+
+# File Storage (for logos, exports)
+STORAGE_TYPE=s3
+AWS_ACCESS_KEY_ID=your_aws_access_key
+AWS_SECRET_ACCESS_KEY=your_aws_secret_key
+AWS_REGION=us-east-1
+AWS_S3_BUCKET=yourvideoagent-assets
+
+# Email (for notifications)
+SMTP_HOST=smtp.mailgun.org
+SMTP_PORT=587
+SMTP_USERNAME=your_smtp_username
+SMTP_PASSWORD=your_smtp_password
+FROM_EMAIL=noreply@yourvideoagent.com
+
+# Monitoring
+SENTRY_DSN=your_sentry_dsn_for_error_tracking</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>2. Frontend Production Build</h3>
+            <div class="file-header">frontend/.env.production</div>
+            <pre><code>VITE_API_URL=https://api.yourvideoagent.com/api
+VITE_WS_URL=wss://api.yourvideoagent.com/ws</code></pre>
+
+            <div class="file-header">frontend/package.json (build script)</div>
+            <pre><code>{
+  "scripts": {
+    "build": "tsc && vite build",
+    "build:prod": "NODE_ENV=production npm run build",
+    "preview": "vite preview"
+  }
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>3. Production Dockerfile</h3>
+            <div class="file-header">Dockerfile</div>
+            <pre><code># Multi-stage build for production
+FROM node:18-alpine AS frontend-builder
+
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm ci --only=production
+
+COPY frontend/ ./
+RUN npm run build:prod
+
+FROM golang:1.21-alpine AS backend-builder
+
+WORKDIR /app
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+
+COPY backend/ ./
+RUN CGO_ENABLED=0 GOOS=linux go build -o main cmd/server/main.go
+
+FROM alpine:latest
+
+RUN apk --no-cache add ca-certificates tzdata
+WORKDIR /root/
+
+# Copy backend binary
+COPY --from=backend-builder /app/main .
+
+# Copy frontend static files
+COPY --from=frontend-builder /app/frontend/dist ./static/
+
+# Create non-root user
+RUN adduser -D -s /bin/sh appuser
+USER appuser
+
+EXPOSE 8080
+
+CMD ["./main"]</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>4. Nginx Configuration</h3>
+            <div class="file-header">/etc/nginx/sites-available/yourvideoagent.com</div>
+            <pre><code>server {
+    listen 80;
+    server_name yourvideoagent.com *.yourvideoagent.com;
+    return 301 https://$server_name$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name yourvideoagent.com *.yourvideoagent.com;
+
+    # SSL Configuration (Let's Encrypt)
+    ssl_certificate /etc/letsencrypt/live/yourvideoagent.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/yourvideoagent.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+
+    # Security Headers
+    add_header X-Frame-Options DENY;
+    add_header X-Content-Type-Options nosniff;
+    add_header X-XSS-Protection "1; mode=block";
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload";
+
+    # API Routes
+    location /api/ {
+        proxy_pass http://localhost:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+
+    # WebSocket Routes
+    location /ws/ {
+        proxy_pass http://localhost:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+    }
+
+    # Static Files
+    location / {
+        root /var/www/yourvideoagent/static;
+        try_files $uri $uri/ /index.html;
+        
+        # Cache static assets
+        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+    }
+
+    # Gzip Compression
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 10240;
+    gzip_proxied expired no-cache no-store private must-revalidate auth;
+    gzip_types
+        text/plain
+        text/css
+        text/xml
+        text/javascript
+        application/javascript
+        application/xml+rss
+        application/json;
+}</code></pre>
+        </div>
+
+        <h2>📱 Deployment Scripts</h2>
+
+        <div class="step">
+            <h3>5. Automated Deployment Script</h3>
+            <div class="file-header">deploy.sh</div>
+            <pre><code>#!/bin/bash
+
+set -e
+
+echo "🚀 Deploying YourVideoAgent.com to Production"
+
+# Configuration
+APP_NAME="yourvideoagent"
+APP_USER="yourvideoagent"
+APP_DIR="/opt/yourvideoagent"
+SERVICE_NAME="yourvideoagent"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+print_status() {
+    echo -e "${GREEN}[INFO]${NC} $1"
+}
+
+print_warning() {
+    echo -e "${YELLOW}[WARNING]${NC} $1"
+}
+
+print_error() {
+    echo -e "${RED}[ERROR]${NC} $1"
+}
+
+# Check if running as root
+if [[ $EUID -eq 0 ]]; then
+   print_error "This script should not be run as root"
+   exit 1
+fi
+
+# Check if .env.production exists
+if [ ! -f ".env.production" ]; then
+    print_error ".env.production file not found"
+    exit 1
+fi
+
+print_status "Building frontend..."
+cd frontend
+npm ci --production=false
+npm run build:prod
+cd ..
+
+print_status "Building backend..."
+cd backend
+go mod tidy
+go build -o yourvideoagent cmd/server/main.go
+cd ..
+
+print_status "Stopping existing service..."
+sudo systemctl stop $SERVICE_NAME || true
+
+print_status "Creating application directory..."
+sudo mkdir -p $APP_DIR
+sudo mkdir -p $APP_DIR/static
+sudo mkdir -p $APP_DIR/logs
+
+print_status "Copying files..."
+sudo cp backend/yourvideoagent $APP_DIR/
+sudo cp -r frontend/dist/* $APP_DIR/static/
+sudo cp .env.production $APP_DIR/.env
+sudo cp -r backend/internal/database/migrations $APP_DIR/
+
+print_status "Setting permissions..."
+sudo chown -R $APP_USER:$APP_USER $APP_DIR
+sudo chmod +x $APP_DIR/yourvideoagent
+
+print_status "Running database migrations..."
+cd $APP_DIR
+sudo -u $APP_USER ./yourvideoagent migrate || print_warning "Migration failed - check if tables already exist"
+
+print_status "Starting service..."
+sudo systemctl start $SERVICE_NAME
+sudo systemctl enable $SERVICE_NAME
+
+print_status "Checking service status..."
+sleep 3
+if sudo systemctl is-active --quiet $SERVICE_NAME; then
+    print_status "✅ Deployment successful! Service is running."
+else
+    print_error "❌ Service failed to start. Check logs:"
+    sudo journalctl -u $SERVICE_NAME --no-pager -l
+    exit 1
+fi
+
+print_status "Reloading nginx..."
+sudo nginx -t && sudo systemctl reload nginx
+
+print_status "🎉 Deployment completed successfully!"
+echo "🌐 Visit: https://yourvideoagent.com"
+echo "📊 Logs: sudo journalctl -u $SERVICE_NAME -f"</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>6. Systemd Service Configuration</h3>
+            <div class="file-header">/etc/systemd/system/yourvideoagent.service</div>
+            <pre><code>[Unit]
+Description=YourVideoAgent.com Server
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=yourvideoagent
+Group=yourvideoagent
+WorkingDirectory=/opt/yourvideoagent
+ExecStart=/opt/yourvideoagent/yourvideoagent
+Restart=always
+RestartSec=10
+
+# Security
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/yourvideoagent/logs
+
+# Environment
+Environment=ENV=production
+EnvironmentFile=/opt/yourvideoagent/.env
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=yourvideoagent
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>7. Database Backup Script</h3>
+            <div class="file-header">scripts/backup.sh</div>
+            <pre><code>#!/bin/bash
+
+# Database backup script for YourVideoAgent.com
+
+set -e
+
+# Configuration
+DB_NAME="yourvideoagent_prod"
+DB_USER="yourvideoagent"
+DB_HOST="your-db-host"
+BACKUP_DIR="/opt/yourvideoagent/backups"
+RETENTION_DAYS=30
+
+# Create backup directory
+mkdir -p $BACKUP_DIR
+
+# Generate backup filename with timestamp
+BACKUP_FILE="$BACKUP_DIR/yourvideoagent_$(date +%Y%m%d_%H%M%S).sql"
+
+echo "🗄️ Creating database backup..."
+
+# Create backup
+pg_dump -h $DB_HOST -U $DB_USER -d $DB_NAME \
+    --no-password \
+    --clean \
+    --create \
+    --compress=9 \
+    --file="$BACKUP_FILE.gz"
+
+echo "✅ Backup created: $BACKUP_FILE.gz"
+
+# Upload to S3 (if configured)
+if [ ! -z "$AWS_S3_BACKUP_BUCKET" ]; then
+    echo "☁️ Uploading to S3..."
+    aws s3 cp "$BACKUP_FILE.gz" "s3://$AWS_S3_BACKUP_BUCKET/database/"
+    echo "✅ Backup uploaded to S3"
+fi
+
+# Clean up old backups
+echo "🧹 Cleaning old backups..."
+find $BACKUP_DIR -name "yourvideoagent_*.sql.gz" -mtime +$RETENTION_DAYS -delete
+
+echo "🎉 Backup completed successfully!"</code></pre>
+        </div>
+
+        <h2>🔒 Security & Monitoring</h2>
+
+        <div class="step">
+            <h3>8. Security Hardening Checklist</h3>
+            <div class="warning">
+                <h4>🛡️ Essential Security Measures</h4>
+                <ul>
+                    <li><strong>SSL/TLS:</strong> Wildcard certificate for *.yourvideoagent.com</li>
+                    <li><strong>Firewall:</strong> Only ports 22, 80, 443 open</li>
+                    <li><strong>Database:</strong> Private network access only</li>
+                    <li><strong>API Keys:</strong> Environment variables, never in code</li>
+                    <li><strong>Rate Limiting:</strong> Prevent API abuse</li>
+                    <li><strong>Input Validation:</strong> Sanitize all user inputs</li>
+                    <li><strong>CORS:</strong> Restrict to allowed domains</li>
+                    <li><strong>Headers:</strong> Security headers in nginx</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step">
+            <h3>9. Monitoring Setup</h3>
+            <div class="file-header">scripts/health-check.sh</div>
+            <pre><code>#!/bin/bash
+
+# Health check script for monitoring
+
+API_URL="https://yourvideoagent.com/api/health"
+WEBHOOK_URL="your-slack-webhook-or-email-endpoint"
+
+# Check API health
+HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" $API_URL)
+
+if [ $HTTP_STATUS -eq 200 ]; then
+    echo "✅ API Health Check Passed"
+    exit 0
+else
+    echo "❌ API Health Check Failed: HTTP $HTTP_STATUS"
+    
+    # Send alert
+    curl -X POST -H 'Content-type: application/json' \
+        --data '{"text":"🚨 YourVideoAgent.com API is down! HTTP Status: '$HTTP_STATUS'"}' \
+        $WEBHOOK_URL
+    
+    exit 1
+fi</code></pre>
+
+            <div class="file-header">Crontab for automated monitoring</div>
+            <pre><code># Add to crontab (crontab -e)
+
+# Health check every 5 minutes
+*/5 * * * * /opt/yourvideoagent/scripts/health-check.sh
+
+# Database backup daily at 2 AM
+0 2 * * * /opt/yourvideoagent/scripts/backup.sh
+
+# Log rotation and cleanup
+0 0 * * * find /opt/yourvideoagent/logs -name "*.log" -mtime +7 -delete</code></pre>
+        </div>
+
+        <h2>🌍 DNS & Domain Setup</h2>
+
+        <div class="step">
+            <h3>10. DNS Configuration</h3>
+            <div class="env-var">
+                <strong>Main Domain (yourvideoagent.com):</strong><br>
+                A record → Your server IP<br>
+                AAAA record → Your server IPv6 (if available)
+            </div>
+            
+            <div class="env-var">
+                <strong>Wildcard Subdomain (*.yourvideoagent.com):</strong><br>
+                A record → Your server IP<br>
+                AAAA record → Your server IPv6 (if available)
+            </div>
+            
+            <div class="env-var">
+                <strong>API Subdomain (api.yourvideoagent.com):</strong><br>
+                A record → Your server IP
+            </div>
+        </div>
+
+        <div class="step">
+            <h3>11. SSL Certificate Setup</h3>
+            <pre><code># Install Certbot
+sudo apt update
+sudo apt install certbot python3-certbot-nginx
+
+# Get wildcard certificate
+sudo certbot certonly --manual \
+  --preferred-challenges dns \
+  -d yourvideoagent.com \
+  -d *.yourvideoagent.com
+
+# Add to crontab for auto-renewal
+echo "0 12 * * * /usr/bin/certbot renew --quiet" | sudo crontab -
+
+# Test renewal
+sudo certbot renew --dry-run</code></pre>
+        </div>
+
+        <h2>📊 Performance Optimization</h2>
+
+        <div class="step">
+            <h3>12. Production Optimizations</h3>
+            <div class="deploy-option">
+                <h4>🚀 Backend Optimizations</h4>
+                <ul>
+                    <li><strong>Connection Pooling:</strong> PostgreSQL connection pool (pgxpool)</li>
+                    <li><strong>Caching:</strong> Redis for session data and API responses</li>
+                    <li><strong>Compression:</strong> Gzip responses in nginx</li>
+                    <li><strong>Rate Limiting:</strong> Per-IP and per-user limits</li>
+                    <li><strong>Logging:</strong> Structured JSON logging with log levels</li>
+                </ul>
+            </div>
+
+            <div class="deploy-option">
+                <h4>⚡ Frontend Optimizations</h4>
+                <ul>
+                    <li><strong>Code Splitting:</strong> Lazy loading for route components</li>
+                    <li><strong>Asset Optimization:</strong> Minified CSS/JS, optimized images</li>
+                    <li><strong>CDN:</strong> Static assets served via Cloudflare</li>
+                    <li><strong>Caching:</strong> Long-term caching for versioned assets</li>
+                    <li><strong>PWA:</strong> Service worker for offline functionality</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="success">
+            <h3>🎯 Deployment Checklist</h3>
+            <ul>
+                <li>✅ <strong>Environment Variables:</strong> All production secrets configured</li>
+                <li>✅ <strong>Database:</strong> PostgreSQL with SSL, backups configured</li>
+                <li>✅ <strong>Domain & SSL:</strong> Wildcard certificate installed</li>
+                <li>✅ <strong>Nginx:</strong> Reverse proxy with security headers</li>
+                <li>✅ <strong>Systemd:</strong> Service auto-start and restart configured</li>
+                <li>✅ <strong>Monitoring:</strong> Health checks and alerting active</li>
+                <li>✅ <strong>Backups:</strong> Automated database and file backups</li>
+                <li>✅ <strong>Security:</strong> Firewall, rate limiting, input validation</li>
+                <li>✅ <strong>Performance:</strong> Caching, compression, optimization</li>
+                <li>✅ <strong>Multi-tenant:</strong> White-label system fully operational</li>
+            </ul>
+        </div>
+
+        <div class="warning">
+            <strong>🔧 Post-Deployment Tasks:</strong>
+            <ul>
+                <li>Set up monitoring dashboard (Grafana + Prometheus)</li>
+                <li>Configure error tracking (Sentry)</li>
+                <li>Implement log aggregation (ELK stack or similar)</li>
+                <li>Set up automated security scanning</li>
+                <li>Create disaster recovery procedures</li>
+                <li>Implement CI/CD pipeline for updates</li>
+            </ul>
+        </div>
+
+        <div class="nav-buttons">
+            <a href="09-whitelabel-system.html" class="prev">← White-Label System</a>
+            <a href="00-overview.html">🏠 Back to Overview</a>
+        </div>
+
+        <div class="success">
+            <strong>🎉 CONGRATULATIONS!</strong> Your YourVideoAgent.com platform is now fully deployed to production! You have a complete SaaS interview platform with:
+            <br><br>
+            ✅ <strong>Real-time transcription</strong> via Recall.ai + AssemblyAI<br>
+            ✅ <strong>AI-powered insights</strong> with Google Gemini<br>
+            ✅ <strong>Multi-tenant white-labeling</strong> system<br>
+            ✅ <strong>WebSocket real-time updates</strong><br>
+            ✅ <strong>Production-ready deployment</strong><br>
+            ✅ <strong>Security & monitoring</strong><br>
+            <br>
+            🚀 <strong>Your interview assistant is now live and ready for customers!</strong>
+        </div>
+    </div>
+</body>
+</html>

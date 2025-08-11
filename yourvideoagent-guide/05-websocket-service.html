@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Step 5: WebSocket Service - YourVideoAgent.com</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { color: #1e40af; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
+        h2 { color: #1e40af; margin-top: 30px; background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 4px solid #3b82f6; }
+        h3 { color: #dc2626; margin-top: 25px; }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+        .step {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d1fae5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .nav-buttons {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .nav-buttons a {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 8px;
+            margin: 0 10px;
+            font-weight: 500;
+        }
+        .nav-buttons a:hover { background: #2563eb; }
+        .nav-buttons a.prev { background: #6b7280; }
+        .nav-buttons a.prev:hover { background: #4b5563; }
+        .file-header {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 5px 5px 0 0;
+            margin-bottom: 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .flow-diagram {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            text-align: center;
+        }
+        .message-type {
+            background: #eff6ff;
+            border-left: 4px solid #3b82f6;
+            padding: 10px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚡ Step 5: WebSocket Service - YourVideoAgent.com</h1>
+        
+        <div class="success">
+            <strong>🎯 Goal:</strong> Implement real-time WebSocket communication to broadcast live transcript updates, bot status changes, and AI insights to the frontend as they happen.
+        </div>
+
+        <h2>🔄 Real-Time Communication Flow</h2>
+
+        <div class="flow-diagram">
+            <h3>📡 Real-Time Update Pipeline</h3>
+            <p><strong>Recall.ai Webhook</strong> → <strong>Webhook Handler</strong> → <strong>WebSocket Service</strong> → <strong>Frontend Clients</strong></p>
+            <br>
+            <p><em>Live transcripts, bot status, and AI insights stream in real-time to all connected clients</em></p>
+        </div>
+
+        <h2>📨 WebSocket Message Types</h2>
+
+        <div class="message-type">
+            <strong>transcript_partial:</strong> Real-time streaming transcripts (for live typing effect)
+        </div>
+        <div class="message-type">
+            <strong>transcript_final:</strong> Final, accurate transcripts (for permanent display)
+        </div>
+        <div class="message-type">
+            <strong>bot_status:</strong> Bot lifecycle updates (joining, in_meeting, leaving)
+        </div>
+        <div class="message-type">
+            <strong>ai_insight:</strong> Real-time AI analysis and suggestions (next step)
+        </div>
+        <div class="message-type">
+            <strong>session_update:</strong> Interview session status changes
+        </div>
+
+        <h2>🚀 WebSocket Service Implementation</h2>
+
+        <div class="step">
+            <h3>1. Core WebSocket Service</h3>
+            <div class="file-header">backend/internal/services/websocket_service.go</div>
+            <pre><code>package services
+
+import (
+    "encoding/json"
+    "log"
+    "net/http"
+    "sync"
+    "time"
+
+    "github.com/gorilla/websocket"
+)
+
+type WebSocketService struct {
+    // Connection management
+    connections map[string]map[*websocket.Conn]bool // sessionID -> connections
+    mutex       sync.RWMutex
+    
+    // WebSocket upgrader configuration
+    upgrader websocket.Upgrader
+}
+
+// Client represents a connected WebSocket client
+type Client struct {
+    conn      *websocket.Conn
+    sessionID string
+    userID    string
+    send      chan []byte
+    hub       *WebSocketService
+}
+
+// WebSocket message structure
+type WebSocketMessage struct {
+    Type      string      `json:"type"`
+    SessionID string      `json:"session_id"`
+    Data      interface{} `json:"data"`
+    Timestamp time.Time   `json:"timestamp"`
+}
+
+// Connection management messages
+type ConnectionMessage struct {
+    Action    string `json:"action"`    // "subscribe", "unsubscribe"
+    SessionID string `json:"session_id"`
+}
+
+func NewWebSocketService() *WebSocketService {
+    return &WebSocketService{
+        connections: make(map[string]map[*websocket.Conn]bool),
+        upgrader: websocket.Upgrader{
+            ReadBufferSize:  1024,
+            WriteBufferSize: 1024,
+            CheckOrigin: func(r *http.Request) bool {
+                // In production, implement proper origin checking
+                return true
+            },
+        },
+    }
+}
+
+// HandleWebSocketConnection handles new WebSocket connections
+func (ws *WebSocketService) HandleWebSocketConnection(w http.ResponseWriter, r *http.Request) {
+    // Upgrade HTTP connection to WebSocket
+    conn, err := ws.upgrader.Upgrade(w, r, nil)
+    if err != nil {
+        log.Printf("[WebSocket] Failed to upgrade connection: %v", err)
+        return
+    }
+
+    // Extract session ID from URL path or query parameters
+    sessionID := r.URL.Query().Get("session_id")
+    if sessionID == "" {
+        log.Printf("[WebSocket] Missing session_id in WebSocket connection")
+        conn.Close()
+        return
+    }
+
+    // Create client
+    client := &Client{
+        conn:      conn,
+        sessionID: sessionID,
+        userID:    r.URL.Query().Get("user_id"), // Optional user identification
+        send:      make(chan []byte, 256),
+        hub:       ws,
+    }
+
+    log.Printf("[WebSocket] Client connected: session=%s, user=%s", sessionID, client.userID)
+
+    // Register client
+    ws.registerClient(client)
+
+    // Start client goroutines
+    go client.writePump()
+    go client.readPump()
+}
+
+// registerClient adds a client to the session's connection pool
+func (ws *WebSocketService) registerClient(client *Client) {
+    ws.mutex.Lock()
+    defer ws.mutex.Unlock()
+
+    if ws.connections[client.sessionID] == nil {
+        ws.connections[client.sessionID] = make(map[*websocket.Conn]bool)
+    }
+    ws.connections[client.sessionID][client.conn] = true
+
+    log.Printf("[WebSocket] Client registered: session=%s, total_connections=%d", 
+        client.sessionID, len(ws.connections[client.sessionID]))
+
+    // Send welcome message
+    welcomeMsg := WebSocketMessage{
+        Type:      "connection_established",
+        SessionID: client.sessionID,
+        Data: map[string]interface{}{
+            "message": "Connected to YourVideoAgent real-time updates",
+            "session_id": client.sessionID,
+        },
+        Timestamp: time.Now(),
+    }
+    
+    if msgBytes, err := json.Marshal(welcomeMsg); err == nil {
+        select {
+        case client.send <- msgBytes:
+        default:
+            close(client.send)
+        }
+    }
+}
+
+// unregisterClient removes a client from the session's connection pool
+func (ws *WebSocketService) unregisterClient(client *Client) {
+    ws.mutex.Lock()
+    defer ws.mutex.Unlock()
+
+    if connections, exists := ws.connections[client.sessionID]; exists {
+        if _, exists := connections[client.conn]; exists {
+            delete(connections, client.conn)
+            close(client.send)
+            
+            // Clean up empty session maps
+            if len(connections) == 0 {
+                delete(ws.connections, client.sessionID)
+            }
+            
+            log.Printf("[WebSocket] Client unregistered: session=%s, remaining_connections=%d", 
+                client.sessionID, len(connections))
+        }
+    }
+}
+
+// BroadcastToSession sends a message to all clients connected to a specific session
+func (ws *WebSocketService) BroadcastToSession(sessionID, messageType string, data interface{}) error {
+    message := WebSocketMessage{
+        Type:      messageType,
+        SessionID: sessionID,
+        Data:      data,
+        Timestamp: time.Now(),
+    }
+
+    messageBytes, err := json.Marshal(message)
+    if err != nil {
+        return err
+    }
+
+    ws.mutex.RLock()
+    connections, exists := ws.connections[sessionID]
+    ws.mutex.RUnlock()
+
+    if !exists {
+        log.Printf("[WebSocket] No connections found for session: %s", sessionID)
+        return nil
+    }
+
+    // Send to all connections for this session
+    sentCount := 0
+    for conn := range connections {
+        select {
+        case conn.WriteMessage(websocket.TextMessage, messageBytes):
+            sentCount++
+        default:
+            // Connection is blocked, remove it
+            ws.removeConnection(sessionID, conn)
+        }
+    }
+
+    log.Printf("[WebSocket] Broadcast sent: session=%s, type=%s, recipients=%d", 
+        sessionID, messageType, sentCount)
+
+    return nil
+}
+
+// removeConnection safely removes a specific connection
+func (ws *WebSocketService) removeConnection(sessionID string, conn *websocket.Conn) {
+    ws.mutex.Lock()
+    defer ws.mutex.Unlock()
+
+    if connections, exists := ws.connections[sessionID]; exists {
+        if _, exists := connections[conn]; exists {
+            delete(connections, conn)
+            conn.Close()
+            
+            if len(connections) == 0 {
+                delete(ws.connections, sessionID)
+            }
+        }
+    }
+}
+
+// GetConnectionCount returns the number of active connections for a session
+func (ws *WebSocketService) GetConnectionCount(sessionID string) int {
+    ws.mutex.RLock()
+    defer ws.mutex.RUnlock()
+
+    if connections, exists := ws.connections[sessionID]; exists {
+        return len(connections)
+    }
+    return 0
+}
+
+// GetTotalConnections returns the total number of active connections
+func (ws *WebSocketService) GetTotalConnections() int {
+    ws.mutex.RLock()
+    defer ws.mutex.RUnlock()
+
+    total := 0
+    for _, connections := range ws.connections {
+        total += len(connections)
+    }
+    return total
+}
+
+// Client methods
+
+const (
+    // Time allowed to write a message to the peer
+    writeWait = 10 * time.Second
+
+    // Time allowed to read the next pong message from the peer
+    pongWait = 60 * time.Second
+
+    // Send pings to peer with this period (must be less than pongWait)
+    pingPeriod = (pongWait * 9) / 10
+
+    // Maximum message size allowed from peer
+    maxMessageSize = 512
+)
+
+// readPump pumps messages from the WebSocket connection
+func (c *Client) readPump() {
+    defer func() {
+        c.hub.unregisterClient(c)
+        c.conn.Close()
+    }()
+
+    c.conn.SetReadLimit(maxMessageSize)
+    c.conn.SetReadDeadline(time.Now().Add(pongWait))
+    c.conn.SetPongHandler(func(string) error {
+        c.conn.SetReadDeadline(time.Now().Add(pongWait))
+        return nil
+    })
+
+    for {
+        _, message, err := c.conn.ReadMessage()
+        if err != nil {
+            if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+                log.Printf("[WebSocket] Unexpected close error: %v", err)
+            }
+            break
+        }
+
+        // Handle client messages (subscription changes, etc.)
+        c.handleClientMessage(message)
+    }
+}
+
+// writePump pumps messages from the hub to the WebSocket connection
+func (c *Client) writePump() {
+    ticker := time.NewTicker(pingPeriod)
+    defer func() {
+        ticker.Stop()
+        c.conn.Close()
+    }()
+
+    for {
+        select {
+        case message, ok := <-c.send:
+            c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+            if !ok {
+                c.conn.WriteMessage(websocket.CloseMessage, []byte{})
+                return
+            }
+
+            w, err := c.conn.NextWriter(websocket.TextMessage)
+            if err != nil {
+                return
+            }
+            w.Write(message)
+
+            // Add queued messages to the current message
+            n := len(c.send)
+            for i := 0; i < n; i++ {
+                w.Write([]byte{'\n'})
+                w.Write(<-c.send)
+            }
+
+            if err := w.Close(); err != nil {
+                return
+            }
+
+        case <-ticker.C:
+            c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+            if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+                return
+            }
+        }
+    }
+}
+
+// handleClientMessage processes messages from the client
+func (c *Client) handleClientMessage(message []byte) {
+    var connMsg ConnectionMessage
+    if err := json.Unmarshal(message, &connMsg); err != nil {
+        log.Printf("[WebSocket] Invalid client message: %v", err)
+        return
+    }
+
+    switch connMsg.Action {
+    case "ping":
+        // Respond to ping with pong
+        pongMsg := WebSocketMessage{
+            Type:      "pong",
+            SessionID: c.sessionID,
+            Data:      map[string]string{"message": "pong"},
+            Timestamp: time.Now(),
+        }
+        if msgBytes, err := json.Marshal(pongMsg); err == nil {
+            select {
+            case c.send <- msgBytes:
+            default:
+                close(c.send)
+            }
+        }
+
+    case "get_status":
+        // Send current connection status
+        statusMsg := WebSocketMessage{
+            Type:      "status",
+            SessionID: c.sessionID,
+            Data: map[string]interface{}{
+                "connected":        true,
+                "session_id":       c.sessionID,
+                "user_id":          c.userID,
+                "connection_count": c.hub.GetConnectionCount(c.sessionID),
+                "server_time":      time.Now(),
+            },
+            Timestamp: time.Now(),
+        }
+        if msgBytes, err := json.Marshal(statusMsg); err == nil {
+            select {
+            case c.send <- msgBytes:
+            default:
+                close(c.send)
+            }
+        }
+
+    default:
+        log.Printf("[WebSocket] Unknown client action: %s", connMsg.Action)
+    }
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>2. WebSocket Handler for HTTP Router</h3>
+            <div class="file-header">backend/internal/handlers/websocket_handler.go</div>
+            <pre><code>package handlers
+
+import (
+    "log"
+    "net/http"
+
+    "github.com/gorilla/mux"
+    "yourvideoagent.com/internal/services"
+)
+
+type WebSocketHandler struct {
+    wsService *services.WebSocketService
+}
+
+func NewWebSocketHandler(wsService *services.WebSocketService) *WebSocketHandler {
+    return &WebSocketHandler{
+        wsService: wsService,
+    }
+}
+
+// HandleWebSocketConnection handles WebSocket upgrade requests
+func (h *WebSocketHandler) HandleWebSocketConnection(w http.ResponseWriter, r *http.Request) {
+    // Extract session ID from URL path
+    vars := mux.Vars(r)
+    sessionID := vars["sessionId"]
+    
+    if sessionID == "" {
+        log.Printf("[WebSocket] Missing session ID in URL path")
+        http.Error(w, "Session ID required", http.StatusBadRequest)
+        return
+    }
+
+    // Add session ID to query parameters for the WebSocket service
+    query := r.URL.Query()
+    query.Set("session_id", sessionID)
+    r.URL.RawQuery = query.Encode()
+
+    log.Printf("[WebSocket] Handling connection request for session: %s", sessionID)
+
+    // Delegate to WebSocket service
+    h.wsService.HandleWebSocketConnection(w, r)
+}
+
+// HandleWebSocketStats provides statistics about WebSocket connections
+func (h *WebSocketHandler) HandleWebSocketStats(w http.ResponseWriter, r *http.Request) {
+    vars := mux.Vars(r)
+    sessionID := vars["sessionId"]
+
+    stats := map[string]interface{}{
+        "session_id":         sessionID,
+        "session_connections": h.wsService.GetConnectionCount(sessionID),
+        "total_connections":   h.wsService.GetTotalConnections(),
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(stats)
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>3. Update Server Router with WebSocket Routes</h3>
+            <p>Add these updates to <code>backend/internal/server/router.go</code>:</p>
+            <pre><code>// Add to the Server struct
+type Server struct {
+    config           *config.Config
+    database         *database.DatabaseConnection
+    router           *mux.Router
+    recallService    *services.RecallService
+    interviewService *services.InterviewService
+    webhookService   *services.WebhookService
+    webhookHandler   *handlers.WebhookHandler
+    wsService        *services.WebSocketService
+    wsHandler        *handlers.WebSocketHandler
+}
+
+// Update NewServer function
+func NewServer(cfg *config.Config, db *database.DatabaseConnection) *Server {
+    recallSvc := services.NewRecallService(cfg)
+    interviewSvc := services.NewInterviewService(db.Queries, recallSvc, cfg)
+    webhookSvc := services.NewWebhookService(db.Queries, recallSvc)
+    webhookHandler := handlers.NewWebhookHandler(webhookSvc)
+    
+    // Initialize WebSocket service
+    wsService := services.NewWebSocketService()
+    wsHandler := handlers.NewWebSocketHandler(wsService)
+    
+    // Connect WebSocket service to webhook service for real-time updates
+    webhookSvc.SetWebSocketService(wsService)
+
+    s := &Server{
+        config:           cfg,
+        database:         db,
+        router:           mux.NewRouter(),
+        recallService:    recallSvc,
+        interviewService: interviewSvc,
+        webhookService:   webhookSvc,
+        webhookHandler:   webhookHandler,
+        wsService:        wsService,
+        wsHandler:        wsHandler,
+    }
+
+    s.setupMiddleware()
+    s.setupRoutes()
+
+    return s
+}
+
+// Update setupRoutes function to add WebSocket routes
+func (s *Server) setupRoutes() {
+    // Health check
+    s.router.HandleFunc("/health", s.healthCheckHandler).Methods("GET")
+
+    // API routes
+    api := s.router.PathPrefix("/api").Subrouter()
+    
+    // WebSocket routes (before protected routes to avoid auth middleware)
+    s.router.HandleFunc("/ws/interview/{sessionId}", s.wsHandler.HandleWebSocketConnection).Methods("GET")
+    api.HandleFunc("/ws/stats/{sessionId}", s.wsHandler.HandleWebSocketStats).Methods("GET")
+
+    // Webhook routes (no authentication, but should verify webhook signatures)
+    webhooks := api.PathPrefix("/webhooks").Subrouter()
+    webhooks.HandleFunc("/recall/transcript", s.webhookHandler.HandleRecallWebhook).Methods("POST")
+    webhooks.HandleFunc("/recall/health", s.webhookHandler.HandleWebhookHealth).Methods("GET")
+
+    // Protected routes (require authentication)
+    protected := api.PathPrefix("").Subrouter()
+    protected.Use(middleware.AuthenticationMiddleware)
+
+    // ... rest of existing routes ...
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>4. Update Webhook Service to Use WebSocket Broadcasting</h3>
+            <p>The WebSocket integration is already included in the webhook service from Step 4. Let's add a missing import:</p>
+            <div class="file-header">backend/internal/services/websocket_service.go</div>
+            <pre><code>// Add this to the imports at the top of websocket_service.go
+import (
+    "encoding/json"
+    "log"
+    "net/http"
+    "sync"
+    "time"
+
+    "github.com/gorilla/websocket"
+)</code></pre>
+        </div>
+
+        <h2>🧪 Testing WebSocket Real-Time Updates</h2>
+
+        <div class="step">
+            <h3>5. Test WebSocket Connection</h3>
+            <pre><code># 1. Start your backend server
+go run cmd/server/main.go
+
+# 2. Test WebSocket connection using a simple client (create test_websocket.html)
+<!DOCTYPE html>
+<html>
+<head>
+    <title>YourVideoAgent WebSocket Test</title>
+</head>
+<body>
+    <div id="messages"></div>
+    <script>
+        const sessionId = 'test_session_123';
+        const socket = new WebSocket(`ws://localhost:8080/ws/interview/${sessionId}?user_id=test_user`);
+        
+        socket.onopen = function(event) {
+            console.log('WebSocket connected');
+            document.getElementById('messages').innerHTML += '<p>Connected to WebSocket</p>';
+            
+            // Send ping to test two-way communication
+            socket.send(JSON.stringify({
+                action: 'ping'
+            }));
+        };
+        
+        socket.onmessage = function(event) {
+            const message = JSON.parse(event.data);
+            console.log('Received:', message);
+            document.getElementById('messages').innerHTML += 
+                `<p><strong>${message.type}:</strong> ${JSON.stringify(message.data)}</p>`;
+        };
+        
+        socket.onclose = function(event) {
+            console.log('WebSocket closed');
+            document.getElementById('messages').innerHTML += '<p>WebSocket closed</p>';
+        };
+        
+        socket.onerror = function(error) {
+            console.error('WebSocket error:', error);
+            document.getElementById('messages').innerHTML += '<p>WebSocket error</p>';
+        };
+    </script>
+</body>
+</html></code></pre>
+        </div>
+
+        <div class="step">
+            <h3>6. Test Real-Time Transcript Broadcasting</h3>
+            <pre><code># 1. Open the WebSocket test page in your browser
+open test_websocket.html
+
+# 2. Send a webhook with transcript data to trigger WebSocket broadcast
+curl -X POST http://localhost:8080/api/webhooks/recall/transcript \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "transcript.partial_data",
+    "data": {
+      "bot": {
+        "id": "test-bot-123",
+        "status": "in_meeting",
+        "metadata": {
+          "session_id": "test_session_123"
+        }
+      },
+      "transcript": {
+        "words": [
+          {"text": "This", "start": 0.0, "end": 0.2, "confidence": 0.95},
+          {"text": "is", "start": 0.2, "end": 0.4, "confidence": 0.97},
+          {"text": "a", "start": 0.4, "end": 0.5, "confidence": 0.98},
+          {"text": "test", "start": 0.5, "end": 0.8, "confidence": 0.96}
+        ],
+        "speaker": "Test Speaker",
+        "speaker_id": 1,
+        "start_time": 0.0,
+        "end_time": 0.8,
+        "confidence": 0.965,
+        "text": "This is a test",
+        "is_final": false
+      }
+    }
+  }'
+
+# 3. Send a final transcript
+curl -X POST http://localhost:8080/api/webhooks/recall/transcript \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "transcript.data",
+    "data": {
+      "bot": {
+        "id": "test-bot-123",
+        "status": "in_meeting",
+        "metadata": {
+          "session_id": "test_session_123"
+        }
+      },
+      "transcript": {
+        "words": [
+          {"text": "Final", "start": 1.0, "end": 1.3, "confidence": 0.98},
+          {"text": "transcript", "start": 1.3, "end": 1.8, "confidence": 0.97},
+          {"text": "segment", "start": 1.8, "end": 2.2, "confidence": 0.96}
+        ],
+        "speaker": "Test Speaker",
+        "speaker_id": 1,
+        "start_time": 1.0,
+        "end_time": 2.2,
+        "confidence": 0.97,
+        "text": "Final transcript segment",
+        "is_final": true
+      }
+    }
+  }'</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>7. Test Bot Status Updates</h3>
+            <pre><code># Test bot status change
+curl -X POST http://localhost:8080/api/webhooks/recall/transcript \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "bot.status_change",
+    "data": {
+      "bot": {
+        "id": "test-bot-123",
+        "status": "in_meeting",
+        "metadata": {
+          "session_id": "test_session_123"
+        }
+      }
+    }
+  }'</code></pre>
+        </div>
+
+        <div class="success">
+            <h3>✅ Expected WebSocket Message Flow</h3>
+            <ol>
+                <li><strong>Connection:</strong> Client connects to <code>ws://localhost:8080/ws/interview/{sessionId}</code></li>
+                <li><strong>Welcome Message:</strong> Server sends connection confirmation</li>
+                <li><strong>Partial Transcripts:</strong> Real-time streaming text as user speaks</li>
+                <li><strong>Final Transcripts:</strong> Accurate, final transcript segments</li>
+                <li><strong>Bot Status:</strong> Updates when bot joins, leaves, or encounters issues</li>
+                <li><strong>Heartbeat:</strong> Ping/pong messages to maintain connection</li>
+            </ol>
+        </div>
+
+        <div class="step">
+            <h3>8. WebSocket Connection Monitoring</h3>
+            <pre><code># Check WebSocket connection statistics
+curl http://localhost:8080/api/ws/stats/test_session_123
+
+# Expected response:
+# {
+#   "session_id": "test_session_123",
+#   "session_connections": 1,
+#   "total_connections": 1
+# }</code></pre>
+        </div>
+
+        <div class="warning">
+            <strong>⚠️ Production Considerations:</strong>
+            <ul>
+                <li><strong>Authentication:</strong> Implement proper WebSocket authentication using JWT tokens</li>
+                <li><strong>Rate Limiting:</strong> Prevent WebSocket spam and abuse</li>
+                <li><strong>Connection Limits:</strong> Set maximum connections per session/user</li>
+                <li><strong>Message Queuing:</strong> Handle message delivery when clients are offline</li>
+                <li><strong>Horizontal Scaling:</strong> Use Redis for WebSocket scaling across multiple servers</li>
+            </ul>
+        </div>
+
+        <div class="step">
+            <h3>9. WebSocket Authentication Enhancement</h3>
+            <div class="file-header">backend/internal/middleware/websocket_auth.go</div>
+            <pre><code>package middleware
+
+import (
+    "net/http"
+    "strings"
+)
+
+// WebSocketAuthMiddleware validates WebSocket connections
+func WebSocketAuthMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        // Check for token in query parameter (for WebSocket connections)
+        token := r.URL.Query().Get("token")
+        if token == "" {
+            // Also check Authorization header
+            authHeader := r.Header.Get("Authorization")
+            if strings.HasPrefix(authHeader, "Bearer ") {
+                token = strings.TrimPrefix(authHeader, "Bearer ")
+            }
+        }
+
+        if token == "" {
+            http.Error(w, "Authentication token required", http.StatusUnauthorized)
+            return
+        }
+
+        // TODO: Validate JWT token
+        // For now, accept any non-empty token
+        
+        next.ServeHTTP(w, r)
+    })
+}</code></pre>
+        </div>
+
+        <div class="nav-buttons">
+            <a href="04-webhook-handler.html" class="prev">← Webhook Handler</a>
+            <a href="06-ai-analysis.html">Next: AI Analysis →</a>
+        </div>
+
+        <div class="success">
+            <strong>✅ Step 5 Complete!</strong> Your WebSocket service is now broadcasting real-time transcript updates and bot status changes to connected clients! The frontend can now display live transcripts as they happen during interviews. Next, we'll integrate Gemini AI for real-time analysis and insights.
+        </div>
+    </div>
+</body>
+</html>

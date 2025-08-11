@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Step 2: Backend Core - YourVideoAgent.com</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { color: #1e40af; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
+        h2 { color: #1e40af; margin-top: 30px; background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 4px solid #3b82f6; }
+        h3 { color: #dc2626; margin-top: 25px; }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+        .step {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d1fae5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .nav-buttons {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .nav-buttons a {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 8px;
+            margin: 0 10px;
+            font-weight: 500;
+        }
+        .nav-buttons a:hover { background: #2563eb; }
+        .nav-buttons a.prev { background: #6b7280; }
+        .nav-buttons a.prev:hover { background: #4b5563; }
+        .file-header {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 5px 5px 0 0;
+            margin-bottom: 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Step 2: Backend Core Setup - YourVideoAgent.com</h1>
+        
+        <div class="success">
+            <strong>🎯 Goal:</strong> Create a robust Go backend with SQLC, database connectivity, routing, and core API structure ready for interview management.
+        </div>
+
+        <h2>🏗️ Go Module and Dependencies</h2>
+
+        <div class="step">
+            <h3>1. Initialize Go Module</h3>
+            <div class="file-header">backend/go.mod</div>
+            <pre><code>module yourvideoagent.com
+
+go 1.21
+
+require (
+    github.com/gorilla/mux v1.8.0
+    github.com/gorilla/websocket v1.5.0
+    github.com/lib/pq v1.10.9
+    github.com/google/uuid v1.3.1
+    github.com/joho/godotenv v1.4.0
+    github.com/golang-migrate/migrate/v4 v4.16.2
+    github.com/jackc/pgx/v5 v5.4.3
+)
+
+require (
+    github.com/hashicorp/errwrap v1.1.0 // indirect
+    github.com/hashicorp/go-multierror v1.1.1 // indirect
+    github.com/jackc/pgpassfile v1.0.0 // indirect
+    github.com/jackc/pgservicefile v0.0.0-20221227161230-091c0ba34f0a // indirect
+    github.com/jackc/puddle/v2 v2.2.1 // indirect
+    go.uber.org/atomic v1.7.0 // indirect
+    golang.org/x/crypto v0.9.0 // indirect
+    golang.org/x/sync v0.1.0 // indirect
+    golang.org/x/text v0.9.0 // indirect
+)</code></pre>
+
+            <pre><code># Initialize the module
+cd backend
+go mod init yourvideoagent.com
+go mod tidy</code></pre>
+        </div>
+
+        <h2>🗄️ SQLC Configuration</h2>
+
+        <div class="step">
+            <h3>2. SQLC Setup for Type-Safe Database Queries</h3>
+            <div class="file-header">backend/sqlc.yaml</div>
+            <pre><code>version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "./queries"
+    schema: "./schema"
+    gen:
+      go:
+        package: "db"
+        out: "./internal/db"
+        sql_package: "pgx/v5"
+        emit_json_tags: true
+        emit_prepared_queries: false
+        emit_interface: false
+        emit_exact_table_names: false
+        emit_empty_slices: true</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>3. Core Database Queries</h3>
+            <p>Create <code>backend/queries/organizations.sql</code>:</p>
+            <pre><code>-- name: GetOrganizationByID :one
+SELECT * FROM organizations 
+WHERE id = $1 AND is_active = TRUE;
+
+-- name: GetOrganizationByDomain :one
+SELECT * FROM organizations 
+WHERE domain = $1 AND is_active = TRUE;
+
+-- name: GetOrganizationBySubdomain :one
+SELECT * FROM organizations 
+WHERE subdomain = $1 AND is_active = TRUE;
+
+-- name: CreateOrganization :one
+INSERT INTO organizations (
+    name, slug, domain, brand_name, primary_color, secondary_color, plan_type
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7
+) RETURNING *;
+
+-- name: UpdateOrganization :one
+UPDATE organizations 
+SET name = $2, brand_name = $3, primary_color = $4, secondary_color = $5, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1 
+RETURNING *;
+
+-- name: IncrementInterviewCount :exec
+UPDATE organizations 
+SET interviews_used_this_month = interviews_used_this_month + 1
+WHERE id = $1;</code></pre>
+
+            <p>Create <code>backend/queries/users.sql</code>:</p>
+            <pre><code>-- name: GetUserByID :one
+SELECT * FROM users 
+WHERE id = $1 AND is_active = TRUE;
+
+-- name: GetUserByEmail :one
+SELECT * FROM users 
+WHERE email = $1 AND is_active = TRUE;
+
+-- name: GetUsersByOrganization :many
+SELECT * FROM users 
+WHERE organization_id = $1 AND is_active = TRUE
+ORDER BY created_at DESC;
+
+-- name: CreateUser :one
+INSERT INTO users (
+    organization_id, email, password_hash, name, role
+) VALUES (
+    $1, $2, $3, $4, $5
+) RETURNING *;
+
+-- name: UpdateUserLastLogin :exec
+UPDATE users 
+SET last_login_at = CURRENT_TIMESTAMP
+WHERE id = $1;</code></pre>
+
+            <p>Create <code>backend/queries/interview_sessions.sql</code>:</p>
+            <pre><code>-- name: GetInterviewSessionByID :one
+SELECT * FROM interview_sessions 
+WHERE id = $1;
+
+-- name: GetInterviewSessionByInterviewID :one
+SELECT * FROM interview_sessions 
+WHERE interview_id = $1;
+
+-- name: GetInterviewSessionByBotID :one
+SELECT * FROM interview_sessions 
+WHERE recall_bot_id = $1;
+
+-- name: GetInterviewSessionsByOrganization :many
+SELECT * FROM interview_sessions 
+WHERE organization_id = $1
+ORDER BY created_at DESC
+LIMIT $2 OFFSET $3;
+
+-- name: CreateInterviewSession :one
+INSERT INTO interview_sessions (
+    organization_id, user_id, interview_id, title, meeting_url, 
+    meeting_platform, transcription_provider, language_code, 
+    scheduled_start_time, status
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+) RETURNING *;
+
+-- name: UpdateInterviewSessionBotInfo :one
+UPDATE interview_sessions 
+SET recall_bot_id = $2, recall_bot_status = $3, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1 
+RETURNING *;
+
+-- name: UpdateInterviewSessionStatus :one
+UPDATE interview_sessions 
+SET status = $2, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1 
+RETURNING *;
+
+-- name: UpdateInterviewSessionTiming :one
+UPDATE interview_sessions 
+SET actual_start_time = $2, actual_end_time = $3, updated_at = CURRENT_TIMESTAMP
+WHERE id = $1 
+RETURNING *;</code></pre>
+
+            <p>Create <code>backend/queries/interview_transcripts.sql</code>:</p>
+            <pre><code>-- name: GetTranscriptsBySessionID :many
+SELECT * FROM interview_transcripts 
+WHERE interview_session_id = $1
+ORDER BY sequence_number ASC;
+
+-- name: GetLatestTranscriptsBySessionID :many
+SELECT * FROM interview_transcripts 
+WHERE interview_session_id = $1 AND is_final = TRUE
+ORDER BY sequence_number DESC
+LIMIT $2;
+
+-- name: CreateTranscript :one
+INSERT INTO interview_transcripts (
+    interview_session_id, speaker_id, speaker_name, content, 
+    start_time_ms, end_time_ms, sequence_number, confidence_score,
+    is_final, is_partial, source, language_code
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+) RETURNING *;
+
+-- name: GetTranscriptStats :one
+SELECT 
+    COUNT(*) as total_transcripts,
+    COUNT(DISTINCT speaker_id) as unique_speakers,
+    SUM(word_count) as total_words,
+    AVG(confidence_score) as avg_confidence
+FROM interview_transcripts 
+WHERE interview_session_id = $1 AND is_final = TRUE;</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>4. Generate SQLC Code</h3>
+            <pre><code># Install SQLC
+go install github.com/kyleconroy/sqlc/cmd/sqlc@latest
+
+# Generate database code
+sqlc generate
+
+# This creates ./internal/db/ with type-safe database functions</code></pre>
+        </div>
+
+        <h2>🔧 Core Backend Architecture</h2>
+
+        <div class="step">
+            <h3>5. Database Connection Layer</h3>
+            <div class="file-header">backend/internal/database/connection.go</div>
+            <pre><code>package database
+
+import (
+    "context"
+    "database/sql"
+    "fmt"
+    "os"
+    "strconv"
+    "time"
+
+    _ "github.com/lib/pq"
+    "yourvideoagent.com/internal/db"
+)
+
+type DatabaseConnection struct {
+    DB      *sql.DB
+    Queries *db.Queries
+}
+
+func NewDatabaseConnection() (*DatabaseConnection, error) {
+    databaseURL := os.Getenv("DATABASE_URL")
+    if databaseURL == "" {
+        return nil, fmt.Errorf("DATABASE_URL environment variable is required")
+    }
+
+    dbConn, err := sql.Open("postgres", databaseURL)
+    if err != nil {
+        return nil, fmt.Errorf("failed to open database connection: %w", err)
+    }
+
+    // Configure connection pool
+    maxOpenConns := getEnvInt("DB_MAX_OPEN_CONNS", 25)
+    maxIdleConns := getEnvInt("DB_MAX_IDLE_CONNS", 25)
+    connMaxLifetime := getEnvDuration("DB_CONN_MAX_LIFETIME", 5*time.Minute)
+
+    dbConn.SetMaxOpenConns(maxOpenConns)
+    dbConn.SetMaxIdleConns(maxIdleConns)
+    dbConn.SetConnMaxLifetime(connMaxLifetime)
+
+    // Test the connection
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+
+    if err := dbConn.PingContext(ctx); err != nil {
+        return nil, fmt.Errorf("failed to ping database: %w", err)
+    }
+
+    queries := db.New(dbConn)
+
+    return &DatabaseConnection{
+        DB:      dbConn,
+        Queries: queries,
+    }, nil
+}
+
+func (dc *DatabaseConnection) Close() error {
+    return dc.DB.Close()
+}
+
+func getEnvInt(key string, defaultValue int) int {
+    if value := os.Getenv(key); value != "" {
+        if intValue, err := strconv.Atoi(value); err == nil {
+            return intValue
+        }
+    }
+    return defaultValue
+}
+
+func getEnvDuration(key string, defaultValue time.Duration) time.Duration {
+    if value := os.Getenv(key); value != "" {
+        if duration, err := time.ParseDuration(value); err == nil {
+            return duration
+        }
+    }
+    return defaultValue
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>6. Configuration Management</h3>
+            <div class="file-header">backend/internal/config/config.go</div>
+            <pre><code>package config
+
+import (
+    "fmt"
+    "os"
+    "strconv"
+    "strings"
+
+    "github.com/joho/godotenv"
+)
+
+type Config struct {
+    // Server configuration
+    Port        string
+    Environment string
+
+    // Database configuration
+    DatabaseURL string
+
+    // Recall.ai configuration
+    RecallAI RecallAIConfig
+
+    // AI configuration
+    AI AIConfig
+
+    // Application settings
+    DefaultTranscriptionProvider string
+    DefaultLanguageCode         string
+}
+
+type RecallAIConfig struct {
+    APIKey     string
+    BaseURL    string
+    WebhookURL string
+}
+
+type AIConfig struct {
+    GeminiAPIKey  string
+    GoogleAPIKey  string
+}
+
+func Load() (*Config, error) {
+    // Load .env file in development
+    if env := os.Getenv("ENVIRONMENT"); env != "production" {
+        _ = godotenv.Load()
+    }
+
+    config := &Config{
+        Port:        getEnv("PORT", "8080"),
+        Environment: getEnv("ENVIRONMENT", "development"),
+        DatabaseURL: getEnv("DATABASE_URL", ""),
+
+        RecallAI: RecallAIConfig{
+            APIKey:     getEnv("RECALL_AI_API_KEY", ""),
+            BaseURL:    getEnv("RECALL_AI_BASE_URL", "https://us-west-2.recall.ai/api/v1"),
+            WebhookURL: getEnv("RECALL_AI_WEBHOOK_URL", ""),
+        },
+
+        AI: AIConfig{
+            GeminiAPIKey: getEnv("GEMINI_API_KEY", ""),
+            GoogleAPIKey: getEnv("GOOGLE_AI_API_KEY", ""),
+        },
+
+        DefaultTranscriptionProvider: getEnv("DEFAULT_TRANSCRIPTION_PROVIDER", "assembly_ai_v3_streaming"),
+        DefaultLanguageCode:         getEnv("DEFAULT_LANGUAGE_CODE", "en-US"),
+    }
+
+    if err := config.Validate(); err != nil {
+        return nil, fmt.Errorf("invalid configuration: %w", err)
+    }
+
+    return config, nil
+}
+
+func (c *Config) Validate() error {
+    required := map[string]string{
+        "DATABASE_URL":       c.DatabaseURL,
+        "RECALL_AI_API_KEY":  c.RecallAI.APIKey,
+        "RECALL_AI_WEBHOOK_URL": c.RecallAI.WebhookURL,
+        "GEMINI_API_KEY":     c.AI.GeminiAPIKey,
+    }
+
+    var missing []string
+    for key, value := range required {
+        if strings.TrimSpace(value) == "" {
+            missing = append(missing, key)
+        }
+    }
+
+    if len(missing) > 0 {
+        return fmt.Errorf("missing required environment variables: %s", strings.Join(missing, ", "))
+    }
+
+    return nil
+}
+
+func (c *Config) IsDevelopment() bool {
+    return c.Environment == "development"
+}
+
+func (c *Config) IsProduction() bool {
+    return c.Environment == "production"
+}
+
+func getEnv(key, defaultValue string) string {
+    if value := os.Getenv(key); value != "" {
+        return value
+    }
+    return defaultValue
+}
+
+func getEnvBool(key string, defaultValue bool) bool {
+    if value := os.Getenv(key); value != "" {
+        if boolValue, err := strconv.ParseBool(value); err == nil {
+            return boolValue
+        }
+    }
+    return defaultValue
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>7. HTTP Router and Middleware</h3>
+            <div class="file-header">backend/internal/server/router.go</div>
+            <pre><code>package server
+
+import (
+    "log"
+    "net/http"
+    "time"
+
+    "github.com/gorilla/mux"
+    "yourvideoagent.com/internal/config"
+    "yourvideoagent.com/internal/database"
+    "yourvideoagent.com/internal/middleware"
+)
+
+type Server struct {
+    config   *config.Config
+    database *database.DatabaseConnection
+    router   *mux.Router
+}
+
+func NewServer(cfg *config.Config, db *database.DatabaseConnection) *Server {
+    s := &Server{
+        config:   cfg,
+        database: db,
+        router:   mux.NewRouter(),
+    }
+
+    s.setupMiddleware()
+    s.setupRoutes()
+
+    return s
+}
+
+func (s *Server) setupMiddleware() {
+    // Logging middleware
+    s.router.Use(middleware.LoggingMiddleware)
+
+    // CORS middleware
+    s.router.Use(middleware.CORSMiddleware)
+
+    // Recovery middleware
+    s.router.Use(middleware.RecoveryMiddleware)
+
+    // Organization detection middleware (for white-label)
+    s.router.Use(middleware.OrganizationMiddleware(s.database.Queries))
+}
+
+func (s *Server) setupRoutes() {
+    // Health check
+    s.router.HandleFunc("/health", s.healthCheckHandler).Methods("GET")
+
+    // API routes
+    api := s.router.PathPrefix("/api").Subrouter()
+    
+    // Public routes (no authentication required)
+    public := api.PathPrefix("/public").Subrouter()
+    public.HandleFunc("/organizations/{domain}/info", s.getOrganizationInfoHandler).Methods("GET")
+
+    // Webhook routes (no authentication, but should verify webhook signatures)
+    webhooks := api.PathPrefix("/webhooks").Subrouter()
+    webhooks.HandleFunc("/recall/transcript", s.handleRecallWebhook).Methods("POST")
+
+    // Protected routes (require authentication)
+    protected := api.PathPrefix("").Subrouter()
+    protected.Use(middleware.AuthenticationMiddleware)
+
+    // Organization-specific routes
+    protected.HandleFunc("/organizations/current", s.getCurrentOrganizationHandler).Methods("GET")
+    protected.HandleFunc("/organizations/current", s.updateCurrentOrganizationHandler).Methods("PUT")
+
+    // Interview session routes
+    interviews := protected.PathPrefix("/interviews").Subrouter()
+    interviews.HandleFunc("", s.createInterviewSessionHandler).Methods("POST")
+    interviews.HandleFunc("", s.listInterviewSessionsHandler).Methods("GET")
+    interviews.HandleFunc("/{id}", s.getInterviewSessionHandler).Methods("GET")
+    interviews.HandleFunc("/{id}/start", s.startInterviewHandler).Methods("POST")
+    interviews.HandleFunc("/{id}/stop", s.stopInterviewHandler).Methods("POST")
+    interviews.HandleFunc("/{id}/status", s.getInterviewStatusHandler).Methods("GET")
+    interviews.HandleFunc("/{id}/transcripts", s.getInterviewTranscriptsHandler).Methods("GET")
+
+    // WebSocket endpoint for real-time updates
+    s.router.HandleFunc("/ws/interview/{sessionId}", s.handleWebSocketConnection).Methods("GET")
+
+    // Static file serving (for frontend in production)
+    if !s.config.IsDevelopment() {
+        s.router.PathPrefix("/").Handler(http.FileServer(http.Dir("./static/")))
+    }
+}
+
+func (s *Server) ListenAndServe() error {
+    log.Printf("🚀 YourVideoAgent server starting on port %s", s.config.Port)
+    log.Printf("🌍 Environment: %s", s.config.Environment)
+    log.Printf("📡 Webhook URL: %s", s.config.RecallAI.WebhookURL)
+
+    server := &http.Server{
+        Addr:         ":" + s.config.Port,
+        Handler:      s.router,
+        ReadTimeout:  15 * time.Second,
+        WriteTimeout: 15 * time.Second,
+        IdleTimeout:  60 * time.Second,
+    }
+
+    return server.ListenAndServe()
+}
+
+// Placeholder handlers - will be implemented in subsequent steps
+func (s *Server) healthCheckHandler(w http.ResponseWriter, r *http.Request) {
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusOK)
+    w.Write([]byte(`{"status":"ok","service":"yourvideoagent"}`))
+}
+
+func (s *Server) getOrganizationInfoHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in next steps
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) handleRecallWebhook(w http.ResponseWriter, r *http.Request) {
+    // Implementation in recall integration step
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) getCurrentOrganizationHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in next steps
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) updateCurrentOrganizationHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in next steps
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) createInterviewSessionHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in interview management step
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) listInterviewSessionsHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in interview management step
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) getInterviewSessionHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in interview management step
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) startInterviewHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in recall integration step
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) stopInterviewHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in recall integration step
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) getInterviewStatusHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in interview management step
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) getInterviewTranscriptsHandler(w http.ResponseWriter, r *http.Request) {
+    // Implementation in interview management step
+    w.WriteHeader(http.StatusNotImplemented)
+}
+
+func (s *Server) handleWebSocketConnection(w http.ResponseWriter, r *http.Request) {
+    // Implementation in websocket step
+    w.WriteHeader(http.StatusNotImplemented)
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>8. Essential Middleware</h3>
+            <div class="file-header">backend/internal/middleware/middleware.go</div>
+            <pre><code>package middleware
+
+import (
+    "context"
+    "log"
+    "net/http"
+    "runtime/debug"
+    "strings"
+    "time"
+
+    "github.com/gorilla/mux"
+    "yourvideoagent.com/internal/db"
+)
+
+type contextKey string
+
+const (
+    OrganizationKey contextKey = "organization"
+    UserKey         contextKey = "user"
+)
+
+// LoggingMiddleware logs HTTP requests
+func LoggingMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        start := time.Now()
+        
+        // Create a response writer wrapper to capture status code
+        wrapped := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}
+        
+        next.ServeHTTP(wrapped, r)
+        
+        duration := time.Since(start)
+        log.Printf("%s %s %d %v", r.Method, r.URL.Path, wrapped.statusCode, duration)
+    })
+}
+
+// CORSMiddleware handles Cross-Origin Resource Sharing
+func CORSMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        w.Header().Set("Access-Control-Allow-Origin", "*")
+        w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+        w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Organization-Domain")
+        w.Header().Set("Access-Control-Expose-Headers", "X-Organization-Name, X-Organization-Brand")
+
+        if r.Method == "OPTIONS" {
+            w.WriteHeader(http.StatusOK)
+            return
+        }
+
+        next.ServeHTTP(w, r)
+    })
+}
+
+// RecoveryMiddleware recovers from panics
+func RecoveryMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        defer func() {
+            if err := recover(); err != nil {
+                log.Printf("Panic recovered: %v\n%s", err, debug.Stack())
+                http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+            }
+        }()
+        next.ServeHTTP(w, r)
+    })
+}
+
+// OrganizationMiddleware detects organization from domain/subdomain
+func OrganizationMiddleware(queries *db.Queries) func(http.Handler) http.Handler {
+    return func(next http.Handler) http.Handler {
+        return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            // Extract domain from Host header
+            host := r.Host
+            if strings.Contains(host, ":") {
+                host = strings.Split(host, ":")[0]
+            }
+
+            // Skip organization detection for localhost and main domain
+            if host == "localhost" || host == "yourvideoagent.com" {
+                next.ServeHTTP(w, r)
+                return
+            }
+
+            ctx := context.Background()
+
+            // Try to find organization by domain
+            org, err := queries.GetOrganizationByDomain(ctx, host)
+            if err != nil {
+                // Try by subdomain
+                parts := strings.Split(host, ".")
+                if len(parts) > 0 {
+                    subdomain := parts[0]
+                    org, err = queries.GetOrganizationBySubdomain(ctx, subdomain)
+                }
+            }
+
+            if err == nil {
+                // Add organization to context
+                ctx = context.WithValue(r.Context(), OrganizationKey, org)
+                
+                // Add organization info to response headers
+                w.Header().Set("X-Organization-Name", org.Name)
+                if org.BrandName.Valid {
+                    w.Header().Set("X-Organization-Brand", org.BrandName.String)
+                }
+                
+                r = r.WithContext(ctx)
+            }
+
+            next.ServeHTTP(w, r)
+        })
+    }
+}
+
+// AuthenticationMiddleware validates user authentication
+func AuthenticationMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        // For now, we'll implement a simple API key authentication
+        // In production, use JWT tokens
+        
+        authHeader := r.Header.Get("Authorization")
+        if authHeader == "" {
+            http.Error(w, "Authorization header required", http.StatusUnauthorized)
+            return
+        }
+
+        // Simple API key check for development
+        // Replace with proper JWT validation in production
+        if !strings.HasPrefix(authHeader, "Bearer ") {
+            http.Error(w, "Invalid authorization format", http.StatusUnauthorized)
+            return
+        }
+
+        // For development, accept any Bearer token
+        // TODO: Implement proper JWT validation
+        
+        next.ServeHTTP(w, r)
+    })
+}
+
+// responseWriter wraps http.ResponseWriter to capture status code
+type responseWriter struct {
+    http.ResponseWriter
+    statusCode int
+}
+
+func (rw *responseWriter) WriteHeader(code int) {
+    rw.statusCode = code
+    rw.ResponseWriter.WriteHeader(code)
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>9. Main Application Entry Point</h3>
+            <div class="file-header">backend/cmd/server/main.go</div>
+            <pre><code>package main
+
+import (
+    "log"
+    "os"
+    "os/signal"
+    "syscall"
+
+    "yourvideoagent.com/internal/config"
+    "yourvideoagent.com/internal/database"
+    "yourvideoagent.com/internal/server"
+)
+
+func main() {
+    // Load configuration
+    cfg, err := config.Load()
+    if err != nil {
+        log.Fatalf("Failed to load configuration: %v", err)
+    }
+
+    // Connect to database
+    dbConn, err := database.NewDatabaseConnection()
+    if err != nil {
+        log.Fatalf("Failed to connect to database: %v", err)
+    }
+    defer dbConn.Close()
+
+    log.Println("✅ Database connected successfully")
+
+    // Create and start server
+    srv := server.NewServer(cfg, dbConn)
+
+    // Handle graceful shutdown
+    go func() {
+        c := make(chan os.Signal, 1)
+        signal.Notify(c, os.Interrupt, syscall.SIGTERM)
+        <-c
+        log.Println("🛑 Shutting down server...")
+        dbConn.Close()
+        os.Exit(0)
+    }()
+
+    // Start server
+    if err := srv.ListenAndServe(); err != nil {
+        log.Fatalf("Server failed to start: %v", err)
+    }
+}</code></pre>
+        </div>
+
+        <h2>🚀 Running the Backend</h2>
+
+        <div class="step">
+            <h3>10. Build and Run</h3>
+            <pre><code># Install dependencies
+go mod tidy
+
+# Generate SQLC code
+sqlc generate
+
+# Run in development
+go run cmd/server/main.go
+
+# Build for production
+go build -o bin/yourvideoagent cmd/server/main.go</code></pre>
+        </div>
+
+        <div class="success">
+            <h3>✅ Test the Backend</h3>
+            <pre><code># Test health endpoint
+curl http://localhost:8080/health
+
+# Expected response:
+# {"status":"ok","service":"yourvideoagent"}
+
+# Test organization detection (if you have a custom domain)
+curl -H "Host: demo.yourvideoagent.com" http://localhost:8080/health</code></pre>
+        </div>
+
+        <div class="warning">
+            <strong>⚠️ Current Limitations:</strong>
+            <ul>
+                <li>Most API endpoints return "Not Implemented" - they will be completed in subsequent steps</li>
+                <li>Authentication uses simple Bearer token validation - JWT will be implemented later</li>
+                <li>Organization detection works but user authentication is basic</li>
+                <li>WebSocket connections are not yet implemented</li>
+            </ul>
+        </div>
+
+        <div class="nav-buttons">
+            <a href="01-database-setup.html" class="prev">← Database Setup</a>
+            <a href="03-recall-integration.html">Next: Recall.ai Integration →</a>
+        </div>
+
+        <div class="success">
+            <strong>✅ Step 2 Complete!</strong> Your Go backend foundation is ready with SQLC, database connectivity, routing, middleware, and a scalable architecture. Ready to integrate Recall.ai for interview transcription.
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Step 6: AI Analysis Integration - YourVideoAgent.com</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { color: #1e40af; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
+        h2 { color: #1e40af; margin-top: 30px; background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 4px solid #3b82f6; }
+        h3 { color: #dc2626; margin-top: 25px; }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+        .step {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d1fae5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .nav-buttons {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .nav-buttons a {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 8px;
+            margin: 0 10px;
+            font-weight: 500;
+        }
+        .nav-buttons a:hover { background: #2563eb; }
+        .nav-buttons a.prev { background: #6b7280; }
+        .nav-buttons a.prev:hover { background: #4b5563; }
+        .file-header {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 5px 5px 0 0;
+            margin-bottom: 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .ai-feature {
+            background: #fef7ff;
+            border-left: 4px solid #a855f7;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .insight-type {
+            background: #f3e8ff;
+            border: 1px solid #a855f7;
+            border-radius: 6px;
+            padding: 10px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Step 6: AI Analysis Integration - YourVideoAgent.com</h1>
+        
+        <div class="success">
+            <strong>🎯 Goal:</strong> Integrate Google Gemini AI to provide real-time interview analysis, insights, and coaching suggestions based on transcript content and conversation flow.
+        </div>
+
+        <h2>🧠 AI Analysis Features</h2>
+
+        <div class="ai-feature">
+            <h3>💡 Real-Time Interview Insights</h3>
+            <ul>
+                <li><strong>Communication Analysis:</strong> Tone, confidence, clarity assessment</li>
+                <li><strong>Answer Quality:</strong> Relevance, depth, and completeness scoring</li>
+                <li><strong>Behavioral Indicators:</strong> Leadership, teamwork, problem-solving detection</li>
+                <li><strong>Red Flags:</strong> Inconsistencies, concerning responses, skill gaps</li>
+            </ul>
+        </div>
+
+        <div class="insight-type">
+            <strong>📊 Live Coaching:</strong> Real-time suggestions for interviewers on follow-up questions
+        </div>
+        <div class="insight-type">
+            <strong>📈 Performance Metrics:</strong> Speaking time balance, engagement levels, energy tracking
+        </div>
+        <div class="insight-type">
+            <strong>🎯 Skill Assessment:</strong> Technical competency, soft skills, cultural fit evaluation
+        </div>
+        <div class="insight-type">
+            <strong>📝 Interview Summary:</strong> Key highlights, concerns, and hiring recommendations
+        </div>
+
+        <h2>🚀 AI Service Implementation</h2>
+
+        <div class="step">
+            <h3>1. Gemini AI Service Setup</h3>
+            <div class="file-header">backend/internal/services/ai_service.go</div>
+            <pre><code>package services
+
+import (
+    "context"
+    "encoding/json"
+    "fmt"
+    "log"
+    "strings"
+    "time"
+
+    "cloud.google.com/go/ai/generativeai"
+    "google.golang.org/api/option"
+    "yourvideoagent.com/internal/database"
+)
+
+type AIService struct {
+    client   *generativeai.Client
+    model    *generativeai.GenerativeModel
+    queries  *database.Queries
+    wsService *WebSocketService
+}
+
+// AI Insight Types
+type InsightType string
+
+const (
+    InsightCommunication InsightType = "communication"
+    InsightAnswerQuality InsightType = "answer_quality"
+    InsightBehavioral    InsightType = "behavioral"
+    InsightRedFlag       InsightType = "red_flag"
+    InsightCoaching      InsightType = "coaching"
+    InsightSkillGap      InsightType = "skill_gap"
+    InsightSummary       InsightType = "summary"
+)
+
+// AI Analysis Result Structure
+type AIInsight struct {
+    ID          string      `json:"id"`
+    SessionID   string      `json:"session_id"`
+    Type        InsightType `json:"type"`
+    Category    string      `json:"category"`
+    Title       string      `json:"title"`
+    Description string      `json:"description"`
+    Confidence  float64     `json:"confidence"`
+    Severity    string      `json:"severity"`    // low, medium, high, critical
+    Timestamp   time.Time   `json:"timestamp"`
+    Context     interface{} `json:"context"`     // Additional context data
+    Suggestions []string    `json:"suggestions"` // Action items or recommendations
+}
+
+// Interview Analysis Context
+type InterviewContext struct {
+    SessionID        string                 `json:"session_id"`
+    Position         string                 `json:"position"`
+    Experience       string                 `json:"experience_level"`
+    Skills           []string               `json:"required_skills"`
+    CompanyValues    []string               `json:"company_values"`
+    InterviewStage   string                 `json:"interview_stage"`
+    PreviousInsights []AIInsight            `json:"previous_insights"`
+    TranscriptHistory []TranscriptSegment   `json:"transcript_history"`
+}
+
+type TranscriptSegment struct {
+    Text      string    `json:"text"`
+    Speaker   string    `json:"speaker"`
+    Timestamp time.Time `json:"timestamp"`
+    IsFinal   bool      `json:"is_final"`
+}
+
+func NewAIService(apiKey string, queries *database.Queries) (*AIService, error) {
+    ctx := context.Background()
+    
+    client, err := generativeai.NewClient(ctx, option.WithAPIKey(apiKey))
+    if err != nil {
+        return nil, fmt.Errorf("failed to create Gemini client: %w", err)
+    }
+
+    // Configure the model for interview analysis
+    model := client.GenerativeModel("gemini-1.5-pro")
+    model.SetTemperature(0.7)
+    model.SetTopK(40)
+    model.SetTopP(0.95)
+    model.SetMaxOutputTokens(2048)
+
+    // Set system instruction for interview context
+    model.SystemInstruction = &generativeai.Content{
+        Parts: []generativeai.Part{
+            generativeai.Text(`You are an expert interview analysis AI for YourVideoAgent.com. 
+            
+Your role is to analyze interview transcripts in real-time and provide:
+1. Communication assessment (clarity, confidence, tone)
+2. Answer quality evaluation (relevance, depth, completeness) 
+3. Behavioral indicators (leadership, teamwork, problem-solving)
+4. Red flags (inconsistencies, concerning responses)
+5. Coaching suggestions for interviewers
+6. Skill gap identification
+7. Cultural fit assessment
+
+Provide insights in JSON format with confidence scores, severity levels, and actionable suggestions.
+Be professional, constructive, and focus on helping make better hiring decisions.`),
+        },
+    }
+
+    return &AIService{
+        client:  client,
+        model:   model,
+        queries: queries,
+    }, nil
+}
+
+// SetWebSocketService connects the AI service to WebSocket for real-time broadcasting
+func (ai *AIService) SetWebSocketService(wsService *WebSocketService) {
+    ai.wsService = wsService
+}
+
+// AnalyzeTranscriptSegment analyzes a new transcript segment and generates insights
+func (ai *AIService) AnalyzeTranscriptSegment(ctx context.Context, sessionID, speaker, text string, isFinal bool) error {
+    log.Printf("[AI] Analyzing transcript: session=%s, speaker=%s, final=%v, text=%s", 
+        sessionID, speaker, isFinal, text[:min(len(text), 50)]+"...")
+
+    // Only perform deep analysis on final transcripts to avoid spam
+    if !isFinal {
+        return nil
+    }
+
+    // Get interview context
+    context, err := ai.getInterviewContext(ctx, sessionID)
+    if err != nil {
+        log.Printf("[AI] Failed to get interview context: %v", err)
+        return err
+    }
+
+    // Add current transcript segment
+    context.TranscriptHistory = append(context.TranscriptHistory, TranscriptSegment{
+        Text:      text,
+        Speaker:   speaker,
+        Timestamp: time.Now(),
+        IsFinal:   isFinal,
+    })
+
+    // Generate AI insights
+    insights, err := ai.generateInsights(ctx, context, text, speaker)
+    if err != nil {
+        log.Printf("[AI] Failed to generate insights: %v", err)
+        return err
+    }
+
+    // Store and broadcast insights
+    for _, insight := range insights {
+        // Store in database
+        if err := ai.storeInsight(ctx, insight); err != nil {
+            log.Printf("[AI] Failed to store insight: %v", err)
+            continue
+        }
+
+        // Broadcast via WebSocket
+        if ai.wsService != nil {
+            ai.wsService.BroadcastToSession(sessionID, "ai_insight", insight)
+        }
+
+        log.Printf("[AI] Generated insight: type=%s, confidence=%.2f, title=%s", 
+            insight.Type, insight.Confidence, insight.Title)
+    }
+
+    return nil
+}
+
+// generateInsights creates AI insights based on transcript content
+func (ai *AIService) generateInsights(ctx context.Context, interviewCtx *InterviewContext, text, speaker string) ([]AIInsight, error) {
+    prompt := ai.buildAnalysisPrompt(interviewCtx, text, speaker)
+    
+    resp, err := ai.model.GenerateContent(ctx, generativeai.Text(prompt))
+    if err != nil {
+        return nil, fmt.Errorf("failed to generate AI content: %w", err)
+    }
+
+    if len(resp.Candidates) == 0 || len(resp.Candidates[0].Content.Parts) == 0 {
+        return nil, fmt.Errorf("no AI response generated")
+    }
+
+    // Parse AI response
+    responseText := resp.Candidates[0].Content.Parts[0].(generativeai.Text)
+    insights, err := ai.parseAIResponse(string(responseText), interviewCtx.SessionID)
+    if err != nil {
+        return nil, fmt.Errorf("failed to parse AI response: %w", err)
+    }
+
+    return insights, nil
+}
+
+// buildAnalysisPrompt creates the prompt for AI analysis
+func (ai *AIService) buildAnalysisPrompt(context *InterviewContext, text, speaker string) string {
+    recentHistory := ""
+    if len(context.TranscriptHistory) > 0 {
+        recent := context.TranscriptHistory
+        if len(recent) > 5 {
+            recent = recent[len(recent)-5:] // Last 5 segments for context
+        }
+        
+        for _, segment := range recent {
+            recentHistory += fmt.Sprintf("%s: %s\n", segment.Speaker, segment.Text)
+        }
+    }
+
+    return fmt.Sprintf(`Analyze this interview transcript segment for a %s position:
+
+INTERVIEW CONTEXT:
+- Position: %s
+- Experience Level: %s
+- Required Skills: %s
+- Company Values: %s
+- Interview Stage: %s
+
+RECENT CONVERSATION:
+%s
+
+CURRENT SEGMENT:
+%s: %s
+
+Please analyze this segment and provide insights in the following JSON format:
+{
+  "insights": [
+    {
+      "type": "communication|answer_quality|behavioral|red_flag|coaching|skill_gap",
+      "category": "specific category",
+      "title": "brief insight title",
+      "description": "detailed analysis",
+      "confidence": 0.85,
+      "severity": "low|medium|high|critical",
+      "suggestions": ["actionable suggestion 1", "suggestion 2"]
+    }
+  ]
+}
+
+Focus on:
+1. Communication quality and confidence
+2. Answer relevance and depth
+3. Behavioral indicators (leadership, teamwork, problem-solving)
+4. Any red flags or concerns
+5. Coaching suggestions for the interviewer
+6. Skill demonstrations or gaps
+
+Only provide insights with confidence > 0.7. Be constructive and professional.`,
+        context.Position,
+        context.Position,
+        context.Experience,
+        strings.Join(context.Skills, ", "),
+        strings.Join(context.CompanyValues, ", "),
+        context.InterviewStage,
+        recentHistory,
+        speaker,
+        text)
+}
+
+// parseAIResponse parses the AI response JSON into insights
+func (ai *AIService) parseAIResponse(response, sessionID string) ([]AIInsight, error) {
+    var aiResponse struct {
+        Insights []struct {
+            Type        string   `json:"type"`
+            Category    string   `json:"category"`
+            Title       string   `json:"title"`
+            Description string   `json:"description"`
+            Confidence  float64  `json:"confidence"`
+            Severity    string   `json:"severity"`
+            Suggestions []string `json:"suggestions"`
+        } `json:"insights"`
+    }
+
+    if err := json.Unmarshal([]byte(response), &aiResponse); err != nil {
+        return nil, fmt.Errorf("failed to parse AI JSON response: %w", err)
+    }
+
+    var insights []AIInsight
+    for _, rawInsight := range aiResponse.Insights {
+        insight := AIInsight{
+            ID:          generateInsightID(),
+            SessionID:   sessionID,
+            Type:        InsightType(rawInsight.Type),
+            Category:    rawInsight.Category,
+            Title:       rawInsight.Title,
+            Description: rawInsight.Description,
+            Confidence:  rawInsight.Confidence,
+            Severity:    rawInsight.Severity,
+            Timestamp:   time.Now(),
+            Suggestions: rawInsight.Suggestions,
+        }
+        
+        // Only include high-confidence insights
+        if insight.Confidence >= 0.7 {
+            insights = append(insights, insight)
+        }
+    }
+
+    return insights, nil
+}
+
+// getInterviewContext retrieves context for the interview session
+func (ai *AIService) getInterviewContext(ctx context.Context, sessionID string) (*InterviewContext, error) {
+    // Get session from database
+    session, err := ai.queries.GetInterviewSession(ctx, sessionID)
+    if err != nil {
+        return nil, err
+    }
+
+    // Get previous insights
+    insights, err := ai.queries.GetSessionInsights(ctx, sessionID)
+    if err != nil {
+        log.Printf("[AI] Failed to get previous insights: %v", err)
+        insights = []database.GetSessionInsightsRow{} // Continue with empty insights
+    }
+
+    // Convert database insights to AI insights
+    var previousInsights []AIInsight
+    for _, dbInsight := range insights {
+        previousInsights = append(previousInsights, AIInsight{
+            ID:          dbInsight.ID,
+            SessionID:   dbInsight.SessionID,
+            Type:        InsightType(dbInsight.InsightType),
+            Category:    dbInsight.Category,
+            Title:       dbInsight.Title,
+            Description: dbInsight.Description,
+            Confidence:  dbInsight.Confidence,
+            Severity:    dbInsight.Severity,
+            Timestamp:   dbInsight.CreatedAt,
+        })
+    }
+
+    return &InterviewContext{
+        SessionID:        sessionID,
+        Position:         session.Position.String,
+        Experience:       session.ExperienceLevel.String,
+        Skills:           []string{"Technical Skills", "Communication", "Leadership"}, // TODO: Parse from session
+        CompanyValues:    []string{"Innovation", "Collaboration", "Excellence"},      // TODO: Get from org settings
+        InterviewStage:   session.Status,
+        PreviousInsights: previousInsights,
+        TranscriptHistory: []TranscriptSegment{}, // Will be populated with recent history
+    }, nil
+}
+
+// storeInsight saves an AI insight to the database
+func (ai *AIService) storeInsight(ctx context.Context, insight AIInsight) error {
+    _, err := ai.queries.CreateAIInsight(ctx, database.CreateAIInsightParams{
+        ID:          insight.ID,
+        SessionID:   insight.SessionID,
+        InsightType: string(insight.Type),
+        Category:    insight.Category,
+        Title:       insight.Title,
+        Description: insight.Description,
+        Confidence:  insight.Confidence,
+        Severity:    insight.Severity,
+        Metadata:    json.RawMessage("{}"), // TODO: Store suggestions and context
+    })
+    return err
+}
+
+// GenerateInterviewSummary creates a comprehensive interview summary
+func (ai *AIService) GenerateInterviewSummary(ctx context.Context, sessionID string) (*AIInsight, error) {
+    context, err := ai.getInterviewContext(ctx, sessionID)
+    if err != nil {
+        return nil, err
+    }
+
+    // Get all transcripts for the session
+    transcripts, err := ai.queries.GetSessionTranscripts(ctx, sessionID)
+    if err != nil {
+        return nil, err
+    }
+
+    // Build full conversation
+    fullConversation := ""
+    for _, transcript := range transcripts {
+        fullConversation += fmt.Sprintf("%s: %s\n", transcript.Speaker, transcript.Text)
+    }
+
+    prompt := fmt.Sprintf(`Generate a comprehensive interview summary for this %s position interview:
+
+FULL INTERVIEW TRANSCRIPT:
+%s
+
+PREVIOUS AI INSIGHTS:
+%v
+
+Please provide a detailed interview summary in JSON format:
+{
+  "overall_rating": "excellent|good|average|poor",
+  "key_strengths": ["strength 1", "strength 2"],
+  "areas_of_concern": ["concern 1", "concern 2"],
+  "technical_competency": "assessment of technical skills",
+  "communication_skills": "assessment of communication",
+  "cultural_fit": "assessment of cultural alignment",
+  "hiring_recommendation": "strong_hire|hire|no_hire|strong_no_hire",
+  "next_steps": ["action 1", "action 2"],
+  "confidence": 0.85
+}`,
+        context.Position,
+        fullConversation,
+        context.PreviousInsights)
+
+    resp, err := ai.model.GenerateContent(ctx, generativeai.Text(prompt))
+    if err != nil {
+        return nil, err
+    }
+
+    if len(resp.Candidates) == 0 || len(resp.Candidates[0].Content.Parts) == 0 {
+        return nil, fmt.Errorf("no AI summary generated")
+    }
+
+    responseText := string(resp.Candidates[0].Content.Parts[0].(generativeai.Text))
+    
+    summary := &AIInsight{
+        ID:          generateInsightID(),
+        SessionID:   sessionID,
+        Type:        InsightSummary,
+        Category:    "interview_summary",
+        Title:       "Interview Summary & Recommendation",
+        Description: responseText,
+        Confidence:  0.9,
+        Severity:    "medium",
+        Timestamp:   time.Now(),
+        Context:     map[string]interface{}{"type": "summary"},
+    }
+
+    // Store summary
+    if err := ai.storeInsight(ctx, *summary); err != nil {
+        return nil, err
+    }
+
+    return summary, nil
+}
+
+// Helper function to generate unique insight IDs
+func generateInsightID() string {
+    return fmt.Sprintf("insight_%d", time.Now().UnixNano())
+}
+
+func min(a, b int) int {
+    if a < b {
+        return a
+    }
+    return b
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>2. Update Database Schema for AI Insights</h3>
+            <div class="file-header">backend/internal/database/migrations/003_ai_insights.sql</div>
+            <pre><code>-- AI Insights table for storing interview analysis
+CREATE TABLE ai_insights (
+    id VARCHAR(255) PRIMARY KEY,
+    session_id VARCHAR(255) NOT NULL REFERENCES interview_sessions(id),
+    insight_type VARCHAR(50) NOT NULL, -- communication, answer_quality, behavioral, etc.
+    category VARCHAR(100) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    confidence DECIMAL(3,2) NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+    severity VARCHAR(20) NOT NULL CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+    metadata JSONB DEFAULT '{}',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Indexes for AI insights
+CREATE INDEX idx_ai_insights_session_id ON ai_insights(session_id);
+CREATE INDEX idx_ai_insights_type ON ai_insights(insight_type);
+CREATE INDEX idx_ai_insights_created_at ON ai_insights(created_at);
+CREATE INDEX idx_ai_insights_confidence ON ai_insights(confidence);
+
+-- SQLC queries for AI insights
+-- name: CreateAIInsight :one
+INSERT INTO ai_insights (
+    id, session_id, insight_type, category, title, 
+    description, confidence, severity, metadata
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9
+) RETURNING *;
+
+-- name: GetSessionInsights :many
+SELECT * FROM ai_insights 
+WHERE session_id = $1 
+ORDER BY created_at DESC;
+
+-- name: GetInsightsByType :many
+SELECT * FROM ai_insights 
+WHERE session_id = $1 AND insight_type = $2 
+ORDER BY confidence DESC, created_at DESC;
+
+-- name: GetHighConfidenceInsights :many
+SELECT * FROM ai_insights 
+WHERE session_id = $1 AND confidence >= $2 
+ORDER BY confidence DESC, created_at DESC;</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>3. Update Webhook Service to Trigger AI Analysis</h3>
+            <p>Add AI analysis to the webhook handler from Step 4:</p>
+            <div class="file-header">backend/internal/services/webhook_service.go (additions)</div>
+            <pre><code>// Add to WebhookService struct
+type WebhookService struct {
+    queries     *database.Queries
+    recallSvc   *RecallService
+    wsService   *WebSocketService
+    aiService   *AIService  // Add this
+}
+
+// Update NewWebhookService
+func NewWebhookService(queries *database.Queries, recallSvc *RecallService, aiService *AIService) *WebhookService {
+    return &WebhookService{
+        queries:   queries,
+        recallSvc: recallSvc,
+        aiService: aiService,
+    }
+}
+
+// Update ProcessTranscriptPartial to include AI analysis
+func (w *WebhookService) ProcessTranscriptPartial(ctx context.Context, data RecallWebhookData) error {
+    log.Printf("[Webhook] Processing partial transcript: bot=%s, speaker=%s", 
+        data.Bot.ID, data.Transcript.Speaker)
+
+    sessionID := data.Bot.Metadata["session_id"]
+    if sessionID == "" {
+        return fmt.Errorf("missing session_id in bot metadata")
+    }
+
+    // Store transcript
+    transcript, err := w.queries.CreateTranscript(ctx, database.CreateTranscriptParams{
+        ID:        generateTranscriptID(),
+        SessionID: sessionID,
+        Speaker:   data.Transcript.Speaker,
+        Text:      data.Transcript.Text,
+        StartTime: data.Transcript.StartTime,
+        EndTime:   data.Transcript.EndTime,
+        IsFinal:   false,
+        Confidence: data.Transcript.Confidence,
+        Metadata:  json.RawMessage("{}"),
+    })
+    if err != nil {
+        return fmt.Errorf("failed to store partial transcript: %w", err)
+    }
+
+    // Broadcast via WebSocket
+    if w.wsService != nil {
+        transcriptData := map[string]interface{}{
+            "id":         transcript.ID,
+            "session_id": sessionID,
+            "speaker":    transcript.Speaker,
+            "text":       transcript.Text,
+            "is_final":   false,
+            "confidence": transcript.Confidence,
+            "timestamp":  transcript.CreatedAt,
+        }
+        w.wsService.BroadcastToSession(sessionID, "transcript_partial", transcriptData)
+    }
+
+    return nil
+}
+
+// Update ProcessTranscriptFinal to include AI analysis
+func (w *WebhookService) ProcessTranscriptFinal(ctx context.Context, data RecallWebhookData) error {
+    log.Printf("[Webhook] Processing final transcript: bot=%s, speaker=%s", 
+        data.Bot.ID, data.Transcript.Speaker)
+
+    sessionID := data.Bot.Metadata["session_id"]
+    if sessionID == "" {
+        return fmt.Errorf("missing session_id in bot metadata")
+    }
+
+    // Store final transcript
+    transcript, err := w.queries.CreateTranscript(ctx, database.CreateTranscriptParams{
+        ID:        generateTranscriptID(),
+        SessionID: sessionID,
+        Speaker:   data.Transcript.Speaker,
+        Text:      data.Transcript.Text,
+        StartTime: data.Transcript.StartTime,
+        EndTime:   data.Transcript.EndTime,
+        IsFinal:   true,
+        Confidence: data.Transcript.Confidence,
+        Metadata:  json.RawMessage("{}"),
+    })
+    if err != nil {
+        return fmt.Errorf("failed to store final transcript: %w", err)
+    }
+
+    // Broadcast via WebSocket
+    if w.wsService != nil {
+        transcriptData := map[string]interface{}{
+            "id":         transcript.ID,
+            "session_id": sessionID,
+            "speaker":    transcript.Speaker,
+            "text":       transcript.Text,
+            "is_final":   true,
+            "confidence": transcript.Confidence,
+            "timestamp":  transcript.CreatedAt,
+        }
+        w.wsService.BroadcastToSession(sessionID, "transcript_final", transcriptData)
+    }
+
+    // Trigger AI analysis for final transcripts
+    if w.aiService != nil {
+        go func() {
+            if err := w.aiService.AnalyzeTranscriptSegment(ctx, sessionID, 
+                data.Transcript.Speaker, data.Transcript.Text, true); err != nil {
+                log.Printf("[Webhook] AI analysis failed: %v", err)
+            }
+        }()
+    }
+
+    return nil
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>4. AI Analysis HTTP Handlers</h3>
+            <div class="file-header">backend/internal/handlers/ai_handler.go</div>
+            <pre><code>package handlers
+
+import (
+    "encoding/json"
+    "net/http"
+
+    "github.com/gorilla/mux"
+    "yourvideoagent.com/internal/services"
+)
+
+type AIHandler struct {
+    aiService *services.AIService
+}
+
+func NewAIHandler(aiService *services.AIService) *AIHandler {
+    return &AIHandler{
+        aiService: aiService,
+    }
+}
+
+// GetSessionInsights returns all AI insights for a session
+func (h *AIHandler) GetSessionInsights(w http.ResponseWriter, r *http.Request) {
+    vars := mux.Vars(r)
+    sessionID := vars["sessionId"]
+
+    insights, err := h.aiService.GetSessionInsights(r.Context(), sessionID)
+    if err != nil {
+        http.Error(w, "Failed to get insights", http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(map[string]interface{}{
+        "session_id": sessionID,
+        "insights":   insights,
+    })
+}
+
+// GenerateInterviewSummary creates a comprehensive interview summary
+func (h *AIHandler) GenerateInterviewSummary(w http.ResponseWriter, r *http.Request) {
+    vars := mux.Vars(r)
+    sessionID := vars["sessionId"]
+
+    summary, err := h.aiService.GenerateInterviewSummary(r.Context(), sessionID)
+    if err != nil {
+        http.Error(w, "Failed to generate summary", http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(summary)
+}
+
+// GetInsightsByType returns insights filtered by type
+func (h *AIHandler) GetInsightsByType(w http.ResponseWriter, r *http.Request) {
+    vars := mux.Vars(r)
+    sessionID := vars["sessionId"]
+    insightType := vars["type"]
+
+    insights, err := h.aiService.GetInsightsByType(r.Context(), sessionID, insightType)
+    if err != nil {
+        http.Error(w, "Failed to get insights by type", http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(map[string]interface{}{
+        "session_id":   sessionID,
+        "insight_type": insightType,
+        "insights":     insights,
+    })
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>5. Update Main Server with AI Integration</h3>
+            <div class="file-header">backend/internal/server/router.go (updates)</div>
+            <pre><code>// Update Server struct
+type Server struct {
+    config           *config.Config
+    database         *database.DatabaseConnection
+    router           *mux.Router
+    recallService    *services.RecallService
+    interviewService *services.InterviewService
+    wsService        *services.WebSocketService
+    aiService        *services.AIService
+    webhookService   *services.WebhookService
+    webhookHandler   *handlers.WebhookHandler
+    wsHandler        *handlers.WebSocketHandler
+    aiHandler        *handlers.AIHandler
+}
+
+// Update NewServer function
+func NewServer(cfg *config.Config, db *database.DatabaseConnection) *Server {
+    recallSvc := services.NewRecallService(cfg)
+    interviewSvc := services.NewInterviewService(db.Queries, recallSvc, cfg)
+    wsService := services.NewWebSocketService()
+    
+    // Initialize AI service
+    aiService, err := services.NewAIService(cfg.GeminiAPIKey, db.Queries)
+    if err != nil {
+        log.Fatalf("Failed to initialize AI service: %v", err)
+    }
+    aiService.SetWebSocketService(wsService)
+    
+    webhookSvc := services.NewWebhookService(db.Queries, recallSvc, aiService)
+    webhookSvc.SetWebSocketService(wsService)
+    
+    // Handlers
+    webhookHandler := handlers.NewWebhookHandler(webhookSvc)
+    wsHandler := handlers.NewWebSocketHandler(wsService)
+    aiHandler := handlers.NewAIHandler(aiService)
+
+    s := &Server{
+        config:           cfg,
+        database:         db,
+        router:           mux.NewRouter(),
+        recallService:    recallSvc,
+        interviewService: interviewSvc,
+        wsService:        wsService,
+        aiService:        aiService,
+        webhookService:   webhookSvc,
+        webhookHandler:   webhookHandler,
+        wsHandler:        wsHandler,
+        aiHandler:        aiHandler,
+    }
+
+    s.setupMiddleware()
+    s.setupRoutes()
+
+    return s
+}
+
+// Update setupRoutes to include AI endpoints
+func (s *Server) setupRoutes() {
+    // Health check
+    s.router.HandleFunc("/health", s.healthCheckHandler).Methods("GET")
+
+    // API routes
+    api := s.router.PathPrefix("/api").Subrouter()
+    
+    // WebSocket routes
+    s.router.HandleFunc("/ws/interview/{sessionId}", s.wsHandler.HandleWebSocketConnection).Methods("GET")
+    api.HandleFunc("/ws/stats/{sessionId}", s.wsHandler.HandleWebSocketStats).Methods("GET")
+
+    // Webhook routes
+    webhooks := api.PathPrefix("/webhooks").Subrouter()
+    webhooks.HandleFunc("/recall/transcript", s.webhookHandler.HandleRecallWebhook).Methods("POST")
+    webhooks.HandleFunc("/recall/health", s.webhookHandler.HandleWebhookHealth).Methods("GET")
+
+    // Protected routes
+    protected := api.PathPrefix("").Subrouter()
+    protected.Use(middleware.AuthenticationMiddleware)
+
+    // AI Analysis routes
+    aiRoutes := protected.PathPrefix("/ai").Subrouter()
+    aiRoutes.HandleFunc("/insights/{sessionId}", s.aiHandler.GetSessionInsights).Methods("GET")
+    aiRoutes.HandleFunc("/insights/{sessionId}/type/{type}", s.aiHandler.GetInsightsByType).Methods("GET")
+    aiRoutes.HandleFunc("/summary/{sessionId}", s.aiHandler.GenerateInterviewSummary).Methods("POST")
+
+    // ... existing routes ...
+}</code></pre>
+        </div>
+
+        <h2>🧪 Testing AI Analysis</h2>
+
+        <div class="step">
+            <h3>6. Test AI Insights Generation</h3>
+            <pre><code># 1. Set your Gemini API key in environment
+export GEMINI_API_KEY="your_gemini_api_key_here"
+
+# 2. Send a test transcript that will trigger AI analysis
+curl -X POST http://localhost:8080/api/webhooks/recall/transcript \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "transcript.data",
+    "data": {
+      "bot": {
+        "id": "test-bot-123",
+        "status": "in_meeting",
+        "metadata": {
+          "session_id": "test_session_123"
+        }
+      },
+      "transcript": {
+        "words": [
+          {"text": "I", "start": 0.0, "end": 0.1, "confidence": 0.98},
+          {"text": "have", "start": 0.1, "end": 0.3, "confidence": 0.97},
+          {"text": "extensive", "start": 0.3, "end": 0.8, "confidence": 0.96},
+          {"text": "experience", "start": 0.8, "end": 1.3, "confidence": 0.95},
+          {"text": "in", "start": 1.3, "end": 1.4, "confidence": 0.98},
+          {"text": "React", "start": 1.4, "end": 1.7, "confidence": 0.99},
+          {"text": "and", "start": 1.7, "end": 1.8, "confidence": 0.97},
+          {"text": "Node.js", "start": 1.8, "end": 2.2, "confidence": 0.98}
+        ],
+        "speaker": "Candidate",
+        "speaker_id": 1,
+        "start_time": 0.0,
+        "end_time": 2.2,
+        "confidence": 0.97,
+        "text": "I have extensive experience in React and Node.js",
+        "is_final": true
+      }
+    }
+  }'
+
+# 3. Check for AI insights via WebSocket or API
+curl http://localhost:8080/api/ai/insights/test_session_123</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>7. Test Interview Summary Generation</h3>
+            <pre><code># Generate comprehensive interview summary
+curl -X POST http://localhost:8080/api/ai/summary/test_session_123 \
+  -H "Authorization: Bearer your_jwt_token"
+
+# Expected response:
+# {
+#   "id": "insight_1691234567890",
+#   "session_id": "test_session_123",
+#   "type": "summary",
+#   "category": "interview_summary",
+#   "title": "Interview Summary & Recommendation",
+#   "description": "{\"overall_rating\": \"good\", \"key_strengths\": [...], ...}",
+#   "confidence": 0.9,
+#   "severity": "medium",
+#   "timestamp": "2025-08-11T10:30:00Z"
+# }</code></pre>
+        </div>
+
+        <div class="success">
+            <h3>✅ AI Insight Types You'll See</h3>
+            <ul>
+                <li><strong>🗣️ Communication:</strong> "Candidate demonstrates clear articulation and confidence"</li>
+                <li><strong>💡 Answer Quality:</strong> "Response shows deep technical understanding but lacks specific examples"</li>
+                <li><strong>🎯 Behavioral:</strong> "Strong leadership indicators through team management examples"</li>
+                <li><strong>⚠️ Red Flags:</strong> "Inconsistent timeline in work experience description"</li>
+                <li><strong>👨‍🏫 Coaching:</strong> "Ask follow-up: 'Can you walk me through a specific challenging project?'"</li>
+                <li><strong>📊 Skill Gaps:</strong> "Limited experience with cloud deployment mentioned"</li>
+            </ul>
+        </div>
+
+        <div class="warning">
+            <strong>⚠️ Production Considerations:</strong>
+            <ul>
+                <li><strong>API Costs:</strong> Monitor Gemini API usage and implement rate limiting</li>
+                <li><strong>Data Privacy:</strong> Ensure interview transcripts comply with data protection laws</li>
+                <li><strong>Bias Prevention:</strong> Regularly audit AI insights for fairness and accuracy</li>
+                <li><strong>Human Oversight:</strong> AI insights should supplement, not replace, human judgment</li>
+            </ul>
+        </div>
+
+        <div class="nav-buttons">
+            <a href="05-websocket-service.html" class="prev">← WebSocket Service</a>
+            <a href="07-frontend-setup.html">Next: Frontend Setup →</a>
+        </div>
+
+        <div class="success">
+            <strong>✅ Step 6 Complete!</strong> Your YourVideoAgent.com platform now has intelligent AI analysis powered by Google Gemini! The system provides real-time insights, coaching suggestions, and comprehensive interview summaries to help make better hiring decisions. Next, we'll build the React frontend interface.
+        </div>
+    </div>
+</body>
+</html>

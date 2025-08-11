@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Step 4: Webhook Handler - YourVideoAgent.com</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 { color: #1e40af; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
+        h2 { color: #1e40af; margin-top: 30px; background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 4px solid #3b82f6; }
+        h3 { color: #dc2626; margin-top: 25px; }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+        .step {
+            background: #f0f9ff;
+            border: 1px solid #0ea5e9;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d1fae5;
+            border: 1px solid #10b981;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .nav-buttons {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .nav-buttons a {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 8px;
+            margin: 0 10px;
+            font-weight: 500;
+        }
+        .nav-buttons a:hover { background: #2563eb; }
+        .nav-buttons a.prev { background: #6b7280; }
+        .nav-buttons a.prev:hover { background: #4b5563; }
+        .file-header {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 5px 5px 0 0;
+            margin-bottom: 0;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .event-flow {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .event-flow h4 { margin: 0 0 10px 0; color: #1e40af; }
+        .event-type {
+            background: #eff6ff;
+            border-left: 4px solid #3b82f6;
+            padding: 10px;
+            margin: 10px 0;
+        }
+        .flow-diagram {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📡 Step 4: Webhook Handler - YourVideoAgent.com</h1>
+        
+        <div class="success">
+            <strong>🎯 Goal:</strong> Implement robust webhook processing to receive and store real-time transcripts from Recall.ai + AssemblyAI, with proper error handling and database storage.
+        </div>
+
+        <h2>🔄 Webhook Event Flow</h2>
+
+        <div class="flow-diagram">
+            <h3>📊 AssemblyAI → Recall.ai → YourVideoAgent Webhook Flow</h3>
+            <p><strong>Meeting Audio</strong> → <strong>Recall.ai Bot</strong> → <strong>AssemblyAI Processing</strong> → <strong>Webhook Events</strong> → <strong>Your Backend</strong> → <strong>Database Storage</strong> → <strong>Real-time Updates</strong></p>
+        </div>
+
+        <div class="event-flow">
+            <h4>🎤 Webhook Event Types from Recall.ai</h4>
+            <div class="event-type">
+                <strong>transcript.partial_data:</strong> Real-time streaming transcripts (for live UI updates)
+            </div>
+            <div class="event-type">
+                <strong>transcript.data:</strong> Final, accurate transcripts (for permanent storage)
+            </div>
+            <div class="event-type">
+                <strong>bot.status_change:</strong> Bot lifecycle events (joining, in_meeting, leaving)
+            </div>
+            <div class="event-type">
+                <strong>transcript.done:</strong> Session completion notification
+            </div>
+            <div class="event-type">
+                <strong>transcript.failed:</strong> Error handling for failed transcriptions
+            </div>
+        </div>
+
+        <h2>🔧 Webhook Handler Implementation</h2>
+
+        <div class="step">
+            <h3>1. Core Webhook Handler Service</h3>
+            <div class="file-header">backend/internal/services/webhook_service.go</div>
+            <pre><code>package services
+
+import (
+    "context"
+    "encoding/json"
+    "fmt"
+    "log"
+    "strconv"
+    "strings"
+    "time"
+
+    "github.com/google/uuid"
+    "yourvideoagent.com/internal/db"
+)
+
+type WebhookService struct {
+    db            *db.Queries
+    recallService *RecallService
+    wsService     *WebSocketService // For real-time updates (will implement in next step)
+}
+
+type TranscriptProcessingResult struct {
+    TranscriptID    uuid.UUID `json:"transcript_id"`
+    SessionID       uuid.UUID `json:"session_id"`
+    Content         string    `json:"content"`
+    Speaker         string    `json:"speaker"`
+    IsPartial       bool      `json:"is_partial"`
+    SequenceNumber  int32     `json:"sequence_number"`
+    ProcessedAt     time.Time `json:"processed_at"`
+}
+
+func NewWebhookService(database *db.Queries, recallSvc *RecallService) *WebhookService {
+    return &WebhookService{
+        db:            database,
+        recallService: recallSvc,
+    }
+}
+
+// SetWebSocketService sets the WebSocket service for real-time updates
+func (w *WebhookService) SetWebSocketService(wsService *WebSocketService) {
+    w.wsService = wsService
+}
+
+// ProcessWebhook is the main webhook processing function
+func (w *WebhookService) ProcessWebhook(ctx context.Context, payload []byte) error {
+    // Parse the webhook payload
+    webhookData, err := w.recallService.ValidateWebhookPayload(payload)
+    if err != nil {
+        return fmt.Errorf("invalid webhook payload: %w", err)
+    }
+
+    // Generate request ID for tracking
+    requestID := fmt.Sprintf("wh_%d", time.Now().UnixNano())
+    
+    log.Printf("[Webhook:%s] Processing event: %s", requestID, webhookData.Event)
+
+    // Route to appropriate handler based on event type
+    switch webhookData.Event {
+    case "transcript.partial_data":
+        return w.handlePartialTranscript(ctx, webhookData, requestID)
+    case "transcript.data":
+        return w.handleFinalTranscript(ctx, webhookData, requestID)
+    case "bot.status_change":
+        return w.handleBotStatusChange(ctx, webhookData, requestID)
+    case "transcript.done":
+        return w.handleTranscriptDone(ctx, webhookData, requestID)
+    case "transcript.failed":
+        return w.handleTranscriptFailed(ctx, webhookData, requestID)
+    default:
+        log.Printf("[Webhook:%s] Unhandled event type: %s", requestID, webhookData.Event)
+        return nil // Don't fail on unknown events
+    }
+}
+
+// handlePartialTranscript processes real-time streaming transcripts
+func (w *WebhookService) handlePartialTranscript(ctx context.Context, webhook *WebhookPayload, requestID string) error {
+    if webhook.Data.Transcript == nil {
+        return fmt.Errorf("transcript data missing in partial transcript event")
+    }
+
+    // Get session ID from bot metadata
+    sessionID, err := w.getSessionIDFromBotMetadata(webhook.Data.Bot.Metadata)
+    if err != nil {
+        return fmt.Errorf("failed to get session ID: %w", err)
+    }
+
+    // Get session from database
+    session, err := w.db.GetInterviewSessionByInterviewID(ctx, sessionID)
+    if err != nil {
+        return fmt.Errorf("session not found: %w", err)
+    }
+
+    transcriptData := webhook.Data.Transcript
+    
+    log.Printf("[Webhook:%s] Partial transcript: session=%s, speaker=%s, text_length=%d", 
+        requestID, sessionID, transcriptData.Speaker, len(transcriptData.Text))
+
+    // For partial transcripts, we primarily use them for real-time UI updates
+    // We don't store every partial result to avoid database bloat
+    
+    // Send real-time update via WebSocket
+    if w.wsService != nil {
+        update := &RealTimeTranscriptUpdate{
+            SessionID:      session.ID.String(),
+            Speaker:        transcriptData.Speaker,
+            SpeakerID:      transcriptData.SpeakerID,
+            Content:        transcriptData.Text,
+            IsPartial:      true,
+            Confidence:     transcriptData.Confidence,
+            StartTime:      transcriptData.StartTime,
+            EndTime:        transcriptData.EndTime,
+            Timestamp:      time.Now(),
+        }
+        
+        if err := w.wsService.BroadcastToSession(session.ID.String(), "transcript_partial", update); err != nil {
+            log.Printf("[Webhook:%s] Failed to broadcast partial transcript: %v", requestID, err)
+        }
+    }
+
+    return nil
+}
+
+// handleFinalTranscript processes final, accurate transcripts for permanent storage
+func (w *WebhookService) handleFinalTranscript(ctx context.Context, webhook *WebhookPayload, requestID string) error {
+    if webhook.Data.Transcript == nil {
+        return fmt.Errorf("transcript data missing in final transcript event")
+    }
+
+    // Get session ID from bot metadata
+    sessionID, err := w.getSessionIDFromBotMetadata(webhook.Data.Bot.Metadata)
+    if err != nil {
+        return fmt.Errorf("failed to get session ID: %w", err)
+    }
+
+    // Get session from database
+    session, err := w.db.GetInterviewSessionByInterviewID(ctx, sessionID)
+    if err != nil {
+        return fmt.Errorf("session not found: %w", err)
+    }
+
+    transcriptData := webhook.Data.Transcript
+
+    log.Printf("[Webhook:%s] Final transcript: session=%s, speaker=%s, words=%d, confidence=%.2f", 
+        requestID, sessionID, transcriptData.Speaker, len(transcriptData.Words), transcriptData.Confidence)
+
+    // Get the next sequence number for this session
+    sequenceNumber, err := w.getNextSequenceNumber(ctx, session.ID)
+    if err != nil {
+        return fmt.Errorf("failed to get sequence number: %w", err)
+    }
+
+    // Calculate timing in milliseconds
+    startTimeMs := int64(transcriptData.StartTime * 1000)
+    endTimeMs := int64(transcriptData.EndTime * 1000)
+
+    // Count words for statistics
+    wordCount := len(strings.Fields(transcriptData.Text))
+
+    // Store final transcript in database
+    transcript, err := w.db.CreateTranscript(ctx, db.CreateTranscriptParams{
+        InterviewSessionID: session.ID,
+        SpeakerID:         sql.NullString{String: strconv.Itoa(transcriptData.SpeakerID), Valid: true},
+        SpeakerName:       sql.NullString{String: transcriptData.Speaker, Valid: transcriptData.Speaker != ""},
+        Content:           transcriptData.Text,
+        StartTimeMs:       sql.NullInt64{Int64: startTimeMs, Valid: true},
+        EndTimeMs:        sql.NullInt64{Int64: endTimeMs, Valid: true},
+        SequenceNumber:    sequenceNumber,
+        ConfidenceScore:   sql.NullFloat64{Float64: transcriptData.Confidence, Valid: true},
+        WordCount:        sql.NullInt32{Int32: int32(wordCount), Valid: true},
+        IsFinal:          true,
+        IsPartial:        false,
+        Source:           "recall_ai",
+        LanguageCode:     sql.NullString{String: session.LanguageCode, Valid: true},
+    })
+    if err != nil {
+        return fmt.Errorf("failed to store transcript: %w", err)
+    }
+
+    log.Printf("[Webhook:%s] Stored transcript: ID=%s, sequence=%d", requestID, transcript.ID, sequenceNumber)
+
+    // Send real-time update via WebSocket
+    if w.wsService != nil {
+        update := &RealTimeTranscriptUpdate{
+            SessionID:      session.ID.String(),
+            TranscriptID:   transcript.ID.String(),
+            Speaker:        transcriptData.Speaker,
+            SpeakerID:      transcriptData.SpeakerID,
+            Content:        transcriptData.Text,
+            IsPartial:      false,
+            Confidence:     transcriptData.Confidence,
+            StartTime:      transcriptData.StartTime,
+            EndTime:        transcriptData.EndTime,
+            SequenceNumber: sequenceNumber,
+            Timestamp:      time.Now(),
+        }
+        
+        if err := w.wsService.BroadcastToSession(session.ID.String(), "transcript_final", update); err != nil {
+            log.Printf("[Webhook:%s] Failed to broadcast final transcript: %v", requestID, err)
+        }
+    }
+
+    // TODO: Trigger AI analysis for this transcript segment
+    // This will be implemented in the AI Analysis step
+
+    return nil
+}
+
+// handleBotStatusChange processes bot lifecycle events
+func (w *WebhookService) handleBotStatusChange(ctx context.Context, webhook *WebhookPayload, requestID string) error {
+    // Get session ID from bot metadata
+    sessionID, err := w.getSessionIDFromBotMetadata(webhook.Data.Bot.Metadata)
+    if err != nil {
+        return fmt.Errorf("failed to get session ID: %w", err)
+    }
+
+    botStatus := webhook.Data.Bot.Status
+    
+    log.Printf("[Webhook:%s] Bot status change: session=%s, status=%s", requestID, sessionID, botStatus)
+
+    // Update bot status in database
+    session, err := w.db.GetInterviewSessionByInterviewID(ctx, sessionID)
+    if err != nil {
+        return fmt.Errorf("session not found: %w", err)
+    }
+
+    _, err = w.db.UpdateInterviewSessionBotInfo(ctx, db.UpdateInterviewSessionBotInfoParams{
+        ID:              session.ID,
+        RecallBotID:     session.RecallBotID,
+        RecallBotStatus: botStatus,
+    })
+    if err != nil {
+        return fmt.Errorf("failed to update bot status: %w", err)
+    }
+
+    // Handle specific status changes
+    switch botStatus {
+    case "in_meeting":
+        // Bot has successfully joined - update session timing
+        now := time.Now()
+        _, err = w.db.UpdateInterviewSessionTiming(ctx, db.UpdateInterviewSessionTimingParams{
+            ID:              session.ID,
+            ActualStartTime: sql.NullTime{Time: now, Valid: true},
+            ActualEndTime:   session.ActualEndTime,
+        })
+        if err != nil {
+            log.Printf("[Webhook:%s] Failed to update session start time: %v", requestID, err)
+        }
+        
+        log.Printf("[Webhook:%s] Bot joined meeting successfully: session=%s", requestID, sessionID)
+
+    case "call_ended":
+        // Bot has left the meeting - mark session as completed
+        now := time.Now()
+        _, err = w.db.UpdateInterviewSessionTiming(ctx, db.UpdateInterviewSessionTimingParams{
+            ID:              session.ID,
+            ActualStartTime: session.ActualStartTime,
+            ActualEndTime:   sql.NullTime{Time: now, Valid: true},
+        })
+        if err != nil {
+            log.Printf("[Webhook:%s] Failed to update session end time: %v", requestID, err)
+        }
+
+        _, err = w.db.UpdateInterviewSessionStatus(ctx, db.UpdateInterviewSessionStatusParams{
+            ID:     session.ID,
+            Status: "completed",
+        })
+        if err != nil {
+            log.Printf("[Webhook:%s] Failed to update session status: %v", requestID, err)
+        }
+
+        log.Printf("[Webhook:%s] Bot left meeting: session=%s", requestID, sessionID)
+
+    case "failed":
+        // Bot failed to join - mark session as failed
+        _, err = w.db.UpdateInterviewSessionStatus(ctx, db.UpdateInterviewSessionStatusParams{
+            ID:     session.ID,
+            Status: "failed",
+        })
+        if err != nil {
+            log.Printf("[Webhook:%s] Failed to update session status: %v", requestID, err)
+        }
+
+        log.Printf("[Webhook:%s] Bot failed to join: session=%s", requestID, sessionID)
+    }
+
+    // Send status update via WebSocket
+    if w.wsService != nil {
+        statusUpdate := &BotStatusUpdate{
+            SessionID: session.ID.String(),
+            BotID:     webhook.Data.Bot.ID,
+            Status:    botStatus,
+            Timestamp: time.Now(),
+        }
+        
+        if err := w.wsService.BroadcastToSession(session.ID.String(), "bot_status", statusUpdate); err != nil {
+            log.Printf("[Webhook:%s] Failed to broadcast bot status: %v", requestID, err)
+        }
+    }
+
+    return nil
+}
+
+// handleTranscriptDone processes session completion events
+func (w *WebhookService) handleTranscriptDone(ctx context.Context, webhook *WebhookPayload, requestID string) error {
+    sessionID, err := w.getSessionIDFromBotMetadata(webhook.Data.Bot.Metadata)
+    if err != nil {
+        return fmt.Errorf("failed to get session ID: %w", err)
+    }
+
+    log.Printf("[Webhook:%s] Transcript completed: session=%s", requestID, sessionID)
+
+    // Get session and ensure it's marked as completed
+    session, err := w.db.GetInterviewSessionByInterviewID(ctx, sessionID)
+    if err != nil {
+        return fmt.Errorf("session not found: %w", err)
+    }
+
+    if session.Status != "completed" {
+        _, err = w.db.UpdateInterviewSessionStatus(ctx, db.UpdateInterviewSessionStatusParams{
+            ID:     session.ID,
+            Status: "completed",
+        })
+        if err != nil {
+            return fmt.Errorf("failed to update session status: %w", err)
+        }
+    }
+
+    // TODO: Trigger final AI analysis and report generation
+    // This will be implemented in the AI Analysis step
+
+    return nil
+}
+
+// handleTranscriptFailed processes transcription failure events
+func (w *WebhookService) handleTranscriptFailed(ctx context.Context, webhook *WebhookPayload, requestID string) error {
+    sessionID, err := w.getSessionIDFromBotMetadata(webhook.Data.Bot.Metadata)
+    if err != nil {
+        return fmt.Errorf("failed to get session ID: %w", err)
+    }
+
+    log.Printf("[Webhook:%s] Transcript failed: session=%s", requestID, sessionID)
+
+    // Mark session as failed
+    session, err := w.db.GetInterviewSessionByInterviewID(ctx, sessionID)
+    if err != nil {
+        return fmt.Errorf("session not found: %w", err)
+    }
+
+    _, err = w.db.UpdateInterviewSessionStatus(ctx, db.UpdateInterviewSessionStatusParams{
+        ID:     session.ID,
+        Status: "failed",
+    })
+    if err != nil {
+        return fmt.Errorf("failed to update session status: %w", err)
+    }
+
+    // TODO: Send failure notification to client
+    // This could trigger an email or in-app notification
+
+    return nil
+}
+
+// Helper functions
+
+func (w *WebhookService) getSessionIDFromBotMetadata(metadata map[string]string) (string, error) {
+    sessionID, ok := metadata["session_id"]
+    if !ok || sessionID == "" {
+        return "", fmt.Errorf("session_id not found in bot metadata")
+    }
+    return sessionID, nil
+}
+
+func (w *WebhookService) getNextSequenceNumber(ctx context.Context, sessionID uuid.UUID) (int32, error) {
+    // Get the highest sequence number for this session
+    stats, err := w.db.GetTranscriptStats(ctx, sessionID)
+    if err != nil {
+        // If no transcripts exist yet, start with 1
+        return 1, nil
+    }
+    
+    // Return next sequence number
+    return stats.TotalTranscripts + 1, nil
+}
+
+// Data structures for real-time updates
+
+type RealTimeTranscriptUpdate struct {
+    SessionID      string    `json:"session_id"`
+    TranscriptID   string    `json:"transcript_id,omitempty"`
+    Speaker        string    `json:"speaker"`
+    SpeakerID      int       `json:"speaker_id"`
+    Content        string    `json:"content"`
+    IsPartial      bool      `json:"is_partial"`
+    Confidence     float64   `json:"confidence"`
+    StartTime      float64   `json:"start_time"`
+    EndTime        float64   `json:"end_time"`
+    SequenceNumber int32     `json:"sequence_number,omitempty"`
+    Timestamp      time.Time `json:"timestamp"`
+}
+
+type BotStatusUpdate struct {
+    SessionID string    `json:"session_id"`
+    BotID     string    `json:"bot_id"`
+    Status    string    `json:"status"`
+    Timestamp time.Time `json:"timestamp"`
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>2. HTTP Webhook Handler</h3>
+            <div class="file-header">backend/internal/handlers/webhook_handler.go</div>
+            <pre><code>package handlers
+
+import (
+    "io"
+    "log"
+    "net/http"
+    "time"
+
+    "yourvideoagent.com/internal/services"
+)
+
+type WebhookHandler struct {
+    webhookService *services.WebhookService
+}
+
+func NewWebhookHandler(webhookService *services.WebhookService) *WebhookHandler {
+    return &WebhookHandler{
+        webhookService: webhookService,
+    }
+}
+
+// HandleRecallWebhook processes incoming webhooks from Recall.ai
+func (h *WebhookHandler) HandleRecallWebhook(w http.ResponseWriter, r *http.Request) {
+    startTime := time.Now()
+    requestID := r.Header.Get("X-Request-ID")
+    if requestID == "" {
+        requestID = startTime.Format("20060102150405")
+    }
+
+    log.Printf("[Webhook:%s] Received Recall.ai webhook: %s %s", requestID, r.Method, r.URL.Path)
+
+    // Only accept POST requests
+    if r.Method != http.MethodPost {
+        log.Printf("[Webhook:%s] Invalid method: %s", requestID, r.Method)
+        http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+        return
+    }
+
+    // Read request body
+    body, err := io.ReadAll(r.Body)
+    if err != nil {
+        log.Printf("[Webhook:%s] Failed to read request body: %v", requestID, err)
+        http.Error(w, "Failed to read request body", http.StatusBadRequest)
+        return
+    }
+    defer r.Body.Close()
+
+    log.Printf("[Webhook:%s] Received payload: %d bytes", requestID, len(body))
+
+    // Process webhook asynchronously to avoid blocking Recall.ai
+    go func() {
+        ctx := r.Context()
+        if err := h.webhookService.ProcessWebhook(ctx, body); err != nil {
+            log.Printf("[Webhook:%s] Failed to process webhook: %v", requestID, err)
+            // In production, you might want to retry failed webhooks
+            // or send alerts for persistent failures
+        } else {
+            processingTime := time.Since(startTime)
+            log.Printf("[Webhook:%s] Webhook processed successfully in %v", requestID, processingTime)
+        }
+    }()
+
+    // Respond immediately to Recall.ai
+    w.WriteHeader(http.StatusOK)
+    w.Write([]byte("OK"))
+    
+    log.Printf("[Webhook:%s] Webhook acknowledged", requestID)
+}
+
+// HandleWebhookHealth provides a health check endpoint for webhooks
+func (h *WebhookHandler) HandleWebhookHealth(w http.ResponseWriter, r *http.Request) {
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusOK)
+    w.Write([]byte(`{"status":"ok","service":"yourvideoagent-webhook","timestamp":"` + 
+        time.Now().UTC().Format(time.RFC3339) + `"}`))
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>3. Update Server Router with Webhook Handler</h3>
+            <p>Add these updates to <code>backend/internal/server/router.go</code>:</p>
+            <pre><code>// Add to the Server struct
+type Server struct {
+    config          *config.Config
+    database        *database.DatabaseConnection
+    router          *mux.Router
+    recallService   *services.RecallService
+    interviewService *services.InterviewService
+    webhookService  *services.WebhookService
+    webhookHandler  *handlers.WebhookHandler
+}
+
+// Update NewServer function
+func NewServer(cfg *config.Config, db *database.DatabaseConnection) *Server {
+    recallSvc := services.NewRecallService(cfg)
+    interviewSvc := services.NewInterviewService(db.Queries, recallSvc, cfg)
+    webhookSvc := services.NewWebhookService(db.Queries, recallSvc)
+    webhookHandler := handlers.NewWebhookHandler(webhookSvc)
+
+    s := &Server{
+        config:           cfg,
+        database:         db,
+        router:           mux.NewRouter(),
+        recallService:    recallSvc,
+        interviewService: interviewSvc,
+        webhookService:   webhookSvc,
+        webhookHandler:   webhookHandler,
+    }
+
+    s.setupMiddleware()
+    s.setupRoutes()
+
+    return s
+}
+
+// Update setupRoutes function to add webhook routes
+func (s *Server) setupRoutes() {
+    // Health check
+    s.router.HandleFunc("/health", s.healthCheckHandler).Methods("GET")
+
+    // API routes
+    api := s.router.PathPrefix("/api").Subrouter()
+    
+    // Webhook routes (no authentication, but should verify webhook signatures)
+    webhooks := api.PathPrefix("/webhooks").Subrouter()
+    webhooks.HandleFunc("/recall/transcript", s.webhookHandler.HandleRecallWebhook).Methods("POST")
+    webhooks.HandleFunc("/recall/health", s.webhookHandler.HandleWebhookHealth).Methods("GET")
+
+    // ... rest of existing routes ...
+}
+
+// Update the placeholder webhook handler
+func (s *Server) handleRecallWebhook(w http.ResponseWriter, r *http.Request) {
+    s.webhookHandler.HandleRecallWebhook(w, r)
+}</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>4. Add Missing Import and SQL Package</h3>
+            <p>Add to the top of <code>backend/internal/services/webhook_service.go</code>:</p>
+            <pre><code>import (
+    "context"
+    "database/sql"
+    "encoding/json"
+    "fmt"
+    "log"
+    "strconv"
+    "strings"
+    "time"
+
+    "github.com/google/uuid"
+    "yourvideoagent.com/internal/db"
+)</code></pre>
+        </div>
+
+        <h2>🧪 Testing the Webhook Handler</h2>
+
+        <div class="step">
+            <h3>5. Test Webhook Processing</h3>
+            <pre><code># 1. Start your backend server
+go run cmd/server/main.go
+
+# 2. Test webhook health endpoint
+curl http://localhost:8080/api/webhooks/recall/health
+
+# 3. Test webhook with sample partial transcript data
+curl -X POST http://localhost:8080/api/webhooks/recall/transcript \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "transcript.partial_data",
+    "data": {
+      "bot": {
+        "id": "test-bot-123",
+        "status": "in_meeting",
+        "metadata": {
+          "session_id": "test_session_123"
+        }
+      },
+      "transcript": {
+        "words": [
+          {"text": "Hello", "start": 0.0, "end": 0.5, "confidence": 0.95},
+          {"text": "world", "start": 0.5, "end": 1.0, "confidence": 0.97}
+        ],
+        "speaker": "Speaker 1",
+        "speaker_id": 1,
+        "start_time": 0.0,
+        "end_time": 1.0,
+        "confidence": 0.96,
+        "text": "Hello world",
+        "is_final": false
+      }
+    }
+  }'
+
+# 4. Test webhook with sample final transcript data
+curl -X POST http://localhost:8080/api/webhooks/recall/transcript \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "transcript.data",
+    "data": {
+      "bot": {
+        "id": "test-bot-123",
+        "status": "in_meeting",
+        "metadata": {
+          "session_id": "test_session_123"
+        }
+      },
+      "transcript": {
+        "words": [
+          {"text": "Thank", "start": 2.0, "end": 2.3, "confidence": 0.98},
+          {"text": "you", "start": 2.3, "end": 2.6, "confidence": 0.99},
+          {"text": "for", "start": 2.6, "end": 2.8, "confidence": 0.97},
+          {"text": "joining", "start": 2.8, "end": 3.2, "confidence": 0.96}
+        ],
+        "speaker": "Speaker 1",
+        "speaker_id": 1,
+        "start_time": 2.0,
+        "end_time": 3.2,
+        "confidence": 0.975,
+        "text": "Thank you for joining",
+        "is_final": true
+      }
+    }
+  }'</code></pre>
+        </div>
+
+        <div class="step">
+            <h3>6. Monitor Database Storage</h3>
+            <pre><code># Check if transcripts are being stored
+psql yourvideoagent -c "SELECT id, speaker_name, content, is_final, confidence_score, created_at FROM interview_transcripts ORDER BY created_at DESC LIMIT 5;"
+
+# Check session status updates
+psql yourvideoagent -c "SELECT interview_id, status, recall_bot_status, actual_start_time FROM interview_sessions ORDER BY updated_at DESC LIMIT 5;"
+
+# Check transcript statistics
+psql yourvideoagent -c "SELECT session_id, COUNT(*) as transcript_count, AVG(confidence_score) as avg_confidence FROM interview_transcripts WHERE is_final = true GROUP BY session_id;"</code></pre>
+        </div>
+
+        <div class="success">
+            <h3>✅ Expected Webhook Processing Flow</h3>
+            <ol>
+                <li><strong>Webhook Receipt:</strong> HTTP POST to <code>/api/webhooks/recall/transcript</code></li>
+                <li><strong>Payload Validation:</strong> Parse and validate JSON structure</li>
+                <li><strong>Event Routing:</strong> Route to appropriate handler based on event type</li>
+                <li><strong>Database Storage:</strong> Store final transcripts with proper sequencing</li>
+                <li><strong>Real-time Updates:</strong> Broadcast to WebSocket connections (next step)</li>
+                <li><strong>Status Management:</strong> Update bot and session status as needed</li>
+                <li><strong>Error Handling:</strong> Log errors and continue processing</li>
+            </ol>
+        </div>
+
+        <div class="warning">
+            <strong>⚠️ Production Considerations:</strong>
+            <ul>
+                <li><strong>Webhook Security:</strong> Implement signature verification for production</li>
+                <li><strong>Rate Limiting:</strong> Add rate limiting to prevent webhook spam</li>
+                <li><strong>Retry Logic:</strong> Implement retry mechanism for failed processing</li>
+                <li><strong>Monitoring:</strong> Add metrics and alerting for webhook failures</li>
+                <li><strong>Idempotency:</strong> Handle duplicate webhook deliveries gracefully</li>
+            </ul>
+        </div>
+
+        <div class="step">
+            <h3>7. Webhook Security Enhancement (Production)</h3>
+            <div class="file-header">backend/internal/services/webhook_security.go</div>
+            <pre><code>package services
+
+import (
+    "crypto/hmac"
+    "crypto/sha256"
+    "encoding/hex"
+    "fmt"
+    "net/http"
+)
+
+// ValidateWebhookSignature validates Recall.ai webhook signatures
+func ValidateWebhookSignature(payload []byte, signature string, secret string) error {
+    // Recall.ai sends webhooks with HMAC-SHA256 signatures
+    // Format: "sha256=<hex_digest>"
+    
+    if secret == "" {
+        return fmt.Errorf("webhook secret not configured")
+    }
+
+    expectedMAC := hmac.New(sha256.New, []byte(secret))
+    expectedMAC.Write(payload)
+    expectedSignature := "sha256=" + hex.EncodeToString(expectedMAC.Sum(nil))
+
+    if !hmac.Equal([]byte(signature), []byte(expectedSignature)) {
+        return fmt.Errorf("invalid webhook signature")
+    }
+
+    return nil
+}
+
+// Enhanced webhook handler with signature validation
+func (h *WebhookHandler) HandleRecallWebhookSecure(w http.ResponseWriter, r *http.Request) {
+    // Get signature from header
+    signature := r.Header.Get("X-Recall-Signature")
+    if signature == "" {
+        http.Error(w, "Missing signature", http.StatusUnauthorized)
+        return
+    }
+
+    // Read body
+    body, err := io.ReadAll(r.Body)
+    if err != nil {
+        http.Error(w, "Failed to read body", http.StatusBadRequest)
+        return
+    }
+
+    // Validate signature
+    webhookSecret := os.Getenv("RECALL_WEBHOOK_SECRET")
+    if err := ValidateWebhookSignature(body, signature, webhookSecret); err != nil {
+        log.Printf("Webhook signature validation failed: %v", err)
+        http.Error(w, "Invalid signature", http.StatusUnauthorized)
+        return
+    }
+
+    // Process webhook...
+    // (rest of webhook processing logic)
+}</code></pre>
+        </div>
+
+        <div class="nav-buttons">
+            <a href="03-recall-integration.html" class="prev">← Recall.ai Integration</a>
+            <a href="05-websocket-service.html">Next: WebSocket Service →</a>
+        </div>
+
+        <div class="success">
+            <strong>✅ Step 4 Complete!</strong> Your webhook handler is now processing AssemblyAI transcripts from Recall.ai in real-time! Final transcripts are stored in the database with proper sequencing, and the system handles bot status changes. Next, we'll implement WebSocket connections for real-time frontend updates.
+        </div>
+    </div>
+</body>
+</html>
