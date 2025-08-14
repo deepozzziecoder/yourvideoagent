@@ -1,0 +1,17 @@
+🎉 New Subscription!
+
+Great news! A new subscription has been created on YourVideoAgent:
+
+Customer: {{.UserName}}
+Organization: {{.OrganizationName}}
+Plan: {{.PlanName}}
+Amount: {{.Amount}}
+Subscription Date: {{.SubscriptionDate}}
+
+Status Update:
+✅ The customer's account has been set up and they can start using the service immediately.
+
+This subscription will contribute to our recurring revenue and help grow the platform.
+
+---
+This is an automated notification from YourVideoAgent Admin System.

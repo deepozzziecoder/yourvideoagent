@@ -1,0 +1,17 @@
+Payment Receipt - {{.InvoiceNumber}}
+
+Hi {{.Name}},
+
+Thank you for your payment! Here are the details of your transaction:
+
+Amount Paid: {{.Amount}}
+Plan: {{.PlanName}}
+Credits Added: {{.Credits}}
+Invoice Number: {{.InvoiceNumber}}
+Date: {{.Date}}
+
+Great news! Your credits have been added to your account and are ready to use for your next interviews.
+
+Thank you for choosing YourVideoAgent! We appreciate your business and look forward to helping you find the best candidates.
+
+Questions about your payment? Contact our support team.

@@ -1,0 +1,18 @@
+⚠️ Running Low on Credits
+
+Hi {{.Name}},
+
+You currently have {{.CreditsRemaining}} session credits remaining in your account.
+
+To ensure uninterrupted service and continue conducting AI-powered meeting analysis, we recommend purchasing additional credits or upgrading your plan.
+
+Purchase more credits: {{.PurchaseLink}}
+
+Why Credits Matter:
+- Each session uses one credit
+- Credits enable AI analysis and insights  
+- More credits = more meeting opportunities
+
+Thank you for using YourVideoAgent to power your meeting analysis!
+
+Need help choosing the right plan? Contact our support team.

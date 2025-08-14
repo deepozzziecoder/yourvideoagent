@@ -1,0 +1,16 @@
+🎉 Credits Added!
+
+Hi {{.Name}},
+
+Great news! We've successfully added {{.CreditsAdded}} session credits to your account.
+
+Credits Added: +{{.CreditsAdded}}
+Total Credits: {{.TotalCredits}}
+Amount Paid: {{.Amount}}
+
+Your Credits Are Ready!
+Start scheduling sessions and discover insights with AI-powered analysis.
+
+Ready to analyze your meetings! We're excited to help you get better insights from every conversation.
+
+Ready to get started? Log in to your dashboard and schedule your first session.

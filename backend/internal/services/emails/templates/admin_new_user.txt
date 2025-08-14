@@ -1,0 +1,14 @@
+👤 New User Registration
+
+A new user has registered on YourVideoAgent platform:
+
+Name: {{.UserName}}
+Email: {{.UserEmail}}
+Organization: {{.OrganizationName}}
+Registration Time: {{.RegistrationTime}}
+
+Action Required:
+Please review the registration and take any necessary actions such as account verification or onboarding.
+
+---
+This is an automated notification from YourVideoAgent Admin System.

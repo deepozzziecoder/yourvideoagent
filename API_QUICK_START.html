@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YourVideoAgent API - Quick Start Guide</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        
+        .header p {
+            margin: 0;
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .step {
+            background: #f8fafc;
+            border-left: 4px solid #3b82f6;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+        
+        .step h3 {
+            margin-top: 0;
+            color: #1e40af;
+            font-size: 1.3rem;
+        }
+        
+        .code {
+            background: #1a202c;
+            color: #e2e8f0;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+        
+        .highlight {
+            background: #dbeafe;
+            border: 1px solid #60a5fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 15px 0;
+        }
+        
+        .warning {
+            background: #fef3cd;
+            border: 1px solid #fbbf24;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 15px 0;
+        }
+        
+        .button {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        
+        .button:hover {
+            background: #2563eb;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .card {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .footer {
+            background: #f3f4f6;
+            padding: 30px;
+            text-align: center;
+            color: #6b7280;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 YourVideoAgent API</h1>
+            <p>5-Minute Integration Guide</p>
+        </div>
+        
+        <div class="content">
+            <div class="step">
+                <h3>Step 1: Get Your API Key</h3>
+                <p>Sign up for YourVideoAgent and generate your API key:</p>
+                <ol>
+                    <li>Create an account at <a href="#">yourvideoagent.com</a></li>
+                    <li>Go to Dashboard → API Keys</li>
+                    <li>Click "Generate New API Key"</li>
+                    <li>Copy your key (starts with <code>yva_</code>)</li>
+                </ol>
+                <div class="warning">
+                    <strong>⚠️ Keep your API key secure!</strong> Never expose it in client-side code.
+                </div>
+            </div>
+
+            <div class="step">
+                <h3>Step 2: Create an Interview Session</h3>
+                <p>Make a POST request to create a new interview:</p>
+                <div class="code">
+curl -X POST "https://api.yourvideoagent.com/api/interviews" \
+  -H "Authorization: ApiKey yva_your_api_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Frontend Developer Interview",
+    "description": "Technical interview for React developer",
+    "duration_minutes": 60
+  }'
+                </div>
+                <div class="highlight">
+                    <strong>Response:</strong> You'll get an interview object with an <code>id</code> field. Save this ID!
+                </div>
+            </div>
+
+            <div class="step">
+                <h3>Step 3: Start the Interview Recording</h3>
+                <p>When your meeting starts, trigger the recording bot:</p>
+                <div class="code">
+curl -X POST "https://api.yourvideoagent.com/api/interviews/{interview_id}/start" \
+  -H "Authorization: ApiKey yva_your_api_key_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "meeting_url": "https://zoom.us/j/123456789"
+  }'
+                </div>
+                <div class="highlight">
+                    <strong>What happens:</strong> Our AI bot joins your meeting and starts recording + transcribing in real-time.
+                </div>
+            </div>
+
+            <div class="step">
+                <h3>Step 4: Get AI Insights</h3>
+                <p>After the interview, retrieve AI-generated insights:</p>
+                <div class="code">
+curl -X GET "https://api.yourvideoagent.com/api/ai/insights/{interview_id}" \
+  -H "Authorization: ApiKey yva_your_api_key_here"
+                </div>
+                <div class="highlight">
+                    <strong>Response:</strong> Get detailed analysis including communication skills, technical competency, sentiment analysis, and more!
+                </div>
+            </div>
+
+            <h2>🎯 Complete JavaScript Example</h2>
+            <div class="code">
+// Simple integration example
+class InterviewAPI {
+  constructor(apiKey) {
+    this.apiKey = apiKey;
+    this.baseURL = 'https://api.yourvideoagent.com/api';
+  }
+
+  async createInterview(title, description) {
+    const response = await fetch(`${this.baseURL}/interviews`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `ApiKey ${this.apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ title, description, duration_minutes: 60 })
+    });
+    return response.json();
+  }
+
+  async startInterview(interviewId, meetingUrl) {
+    const response = await fetch(`${this.baseURL}/interviews/${interviewId}/start`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `ApiKey ${this.apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ meeting_url: meetingUrl })
+    });
+    return response.json();
+  }
+
+  async getInsights(interviewId) {
+    const response = await fetch(`${this.baseURL}/ai/insights/${interviewId}`, {
+      headers: { 'Authorization': `ApiKey ${this.apiKey}` }
+    });
+    return response.json();
+  }
+}
+
+// Usage
+const api = new InterviewAPI('yva_your_api_key_here');
+
+// Create interview
+const interview = await api.createInterview(
+  'Senior Developer Interview', 
+  'Technical interview session'
+);
+
+// Start recording when meeting begins
+await api.startInterview(interview.id, 'https://zoom.us/j/123456789');
+
+// Get insights after interview ends
+const insights = await api.getInsights(interview.id);
+console.log('Interview insights:', insights);
+            </div>
+
+            <h2>📊 What You Get</h2>
+            <div class="grid">
+                <div class="card">
+                    <h3>🎙️ Real-time Transcription</h3>
+                    <p>Accurate speech-to-text with speaker identification and timestamps.</p>
+                </div>
+                <div class="card">
+                    <h3>🧠 AI Insights</h3>
+                    <p>Automated analysis of communication skills, technical competency, and personality traits.</p>
+                </div>
+                <div class="card">
+                    <h3>📈 Sentiment Analysis</h3>
+                    <p>Track emotional engagement and confidence levels throughout the interview.</p>
+                </div>
+                <div class="card">
+                    <h3>📝 Interview Summary</h3>
+                    <p>Auto-generated summary with key highlights and recommendations.</p>
+                </div>
+            </div>
+
+            <h2>🔔 Set Up Webhooks (Optional)</h2>
+            <p>Get real-time notifications by setting up a webhook endpoint:</p>
+            <div class="code">
+// Express.js webhook handler
+app.post('/webhook/yourvideoagent', (req, res) => {
+  const { event_type, data } = req.body;
+  
+  if (event_type === 'transcript.updated') {
+    console.log('New transcript:', data.text);
+    // Save to your database
+  }
+  
+  if (event_type === 'insights.generated') {
+    console.log('AI insights ready:', data.insights);
+    // Notify your application
+  }
+  
+  res.status(200).send('OK');
+});
+            </div>
+
+            <div class="highlight">
+                <strong>🎉 That's it!</strong> You now have AI-powered interview capabilities in your application. 
+                <br><br>
+                <a href="#" class="button">View Full Documentation</a>
+                <a href="#" class="button" style="background: #6b7280; margin-left: 10px;">Get Support</a>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p><strong>Need help?</strong> Email us at <a href="mailto:api-support@yourvideoagent.com">api-support@yourvideoagent.com</a></p>
+            <p>© 2025 YourVideoAgent - Making interviews smarter with AI</p>
+        </div>
+    </div>
+</body>
+</html>

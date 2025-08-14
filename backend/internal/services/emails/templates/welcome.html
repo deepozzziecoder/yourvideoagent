@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to {{.OrganizationName}}!</title>
+</head>
+<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; background-color: #f4f4f4;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h1 style="color: #3b82f6; margin: 0; font-size: 28px;">Welcome to {{.OrganizationName}}!</h1>
+        </div>
+        
+        <div style="margin-bottom: 30px;">
+            <p style="font-size: 16px; margin-bottom: 16px;">Hi {{.Name}},</p>
+            
+            <p style="font-size: 16px; margin-bottom: 16px;">
+                Welcome to {{.OrganizationName}}! We're excited to have you on board.
+            </p>
+            
+            <p style="font-size: 16px; margin-bottom: 16px;">
+                Your account has been created successfully. You can now start scheduling AI-powered interviews and get insights to make better hiring decisions.
+            </p>
+            
+            <div style="background-color: #f8fafc; padding: 20px; border-radius: 6px; border-left: 4px solid #3b82f6; margin: 20px 0;">
+                <h3 style="color: #1e40af; margin: 0 0 10px 0; font-size: 18px;">What's Next?</h3>
+                <ul style="margin: 0; padding-left: 20px;">
+                    <li style="margin-bottom: 8px;">Log in to your dashboard</li>
+                    <li style="margin-bottom: 8px;">Set up your first interview</li>
+                    <li style="margin-bottom: 8px;">Explore AI-powered insights</li>
+                </ul>
+            </div>
+            
+            <p style="font-size: 16px; margin-bottom: 16px;">
+                If you have any questions, feel free to reach out to our support team. We're here to help!
+            </p>
+        </div>
+        
+        <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; font-size: 14px; color: #6b7280;">
+            <p style="margin: 0;">
+                Best regards,<br>
+                The {{.OrganizationName}} Team
+            </p>
+        </div>
+    </div>
+</body>
+</html>

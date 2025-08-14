@@ -1,0 +1,17 @@
+Welcome to {{.OrganizationName}}!
+
+Hi {{.Name}},
+
+Welcome to {{.OrganizationName}}! We're excited to have you on board.
+
+Your account has been created successfully. You can now start scheduling AI-powered meeting analysis sessions and get insights to help you make better decisions.
+
+What's Next?
+- Log in to your dashboard
+- Set up your first session
+- Explore AI-powered insights
+
+If you have any questions, feel free to reach out to our support team. We're here to help!
+
+Best regards,
+The {{.OrganizationName}} Team

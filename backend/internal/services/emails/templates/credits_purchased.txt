@@ -1,0 +1,16 @@
+🎉 Credits Added!
+
+Hi {{.Name}},
+
+Great news! We've successfully added {{.CreditsAdded}} interview credits to your account.
+
+Credits Added: +{{.CreditsAdded}}
+Total Credits: {{.TotalCredits}}
+Amount Paid: {{.Amount}}
+
+Your Credits Are Ready!
+Start scheduling interviews and discover top talent with AI-powered insights.
+
+Happy interviewing! We're excited to help you find the perfect candidates for your team.
+
+Ready to get started? Log in to your dashboard and schedule your first interview.

@@ -1,0 +1,12 @@
+Verify Your Email Address
+
+Hi {{.Name}},
+
+Please verify your email address to complete your account setup.
+
+Click the link below to verify your email:
+{{.VerificationLink}}
+
+IMPORTANT: This verification link will expire in 24 hours.
+
+If you didn't create an account, you can safely ignore this email.

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YourVideoAgent API Quick Start</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f8fafc;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 3rem 0;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .content {
+            background: white;
+            margin: 2rem 0;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .step {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .step h3 {
+            color: #2d3748;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+
+        .step-number {
+            background: #4299e1;
+            color: white;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            margin-right: 1rem;
+        }
+
+        .code-block {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin: 1rem 0;
+            overflow-x: auto;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.9rem;
+        }
+
+        .highlight {
+            background: #e6fffa;
+            border-left: 4px solid #38b2ac;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        .warning {
+            background: #fffbeb;
+            border-left: 4px solid #f59e0b;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        .success {
+            background: #f0fff4;
+            border-left: 4px solid #10b981;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        .button {
+            background: #4299e1;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 0.5rem;
+            text-decoration: none;
+            display: inline-block;
+            margin: 0.5rem 0;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        .button:hover {
+            background: #3182ce;
+        }
+
+        .footer {
+            background: #2d3748;
+            color: white;
+            text-align: center;
+            padding: 2rem 0;
+        }
+
+        h2 {
+            color: #2d3748;
+            font-size: 1.8rem;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <h1>🚀 API Quick Start</h1>
+            <p>Get up and running with YourVideoAgent API in 5 minutes</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="content">
+            <div class="highlight">
+                <h3>🎯 What You'll Build</h3>
+                <p>In this quick start, you'll learn how to create a meeting session, start AI recording, and retrieve real-time insights using our API.</p>
+            </div>
+
+            <div class="step">
+                <h3><span class="step-number">1</span>Get Your API Key</h3>
+                <p>First, you'll need an API key to authenticate your requests.</p>
+                <ol>
+                    <li>Sign up for a YourVideoAgent account</li>
+                    <li>Navigate to <strong>Settings → API Keys</strong></li>
+                    <li>Click "Generate New API Key"</li>
+                    <li>Copy your API key and keep it secure</li>
+                </ol>
+                
+                <div class="warning">
+                    <strong>⚠️ Security Note:</strong> Never expose your API key in client-side code or public repositories.
+                </div>
+            </div>
+
+            <div class="step">
+                <h3><span class="step-number">2</span>Create a Session</h3>
+                <p>Create a new meeting session with a meeting URL:</p>
+                
+                <div class="code-block">curl -X POST https://api.yourvideoagent.com/v1/interviews \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Weekly Team Sync",
+    "meeting_url": "https://zoom.us/j/123456789",
+    "scheduled_start_time": "2025-08-14T10:00:00Z"
+  }'</div>
+
+                <div class="success">
+                    <strong>✅ Response:</strong> You'll receive a session ID that you'll use for subsequent API calls.
+                </div>
+            </div>
+
+            <div class="step">
+                <h3><span class="step-number">3</span>Start the AI Bot</h3>
+                <p>Deploy the AI bot to join your meeting and start recording:</p>
+                
+                <div class="code-block">curl -X POST https://api.yourvideoagent.com/v1/interviews/{session_id}/start \
+  -H "Authorization: Bearer YOUR_API_KEY"</div>
+
+                <p>The AI bot will automatically:</p>
+                <ul>
+                    <li>🤖 Join your video meeting</li>
+                    <li>🎙️ Start recording and transcribing</li>
+                    <li>👥 Identify speakers</li>
+                    <li>🧠 Begin real-time AI analysis</li>
+                </ul>
+            </div>
+
+            <div class="step">
+                <h3><span class="step-number">4</span>Get Real-time Transcripts</h3>
+                <p>Retrieve live transcripts as the meeting progresses:</p>
+                
+                <div class="code-block">curl -X GET https://api.yourvideoagent.com/v1/interviews/{session_id}/transcripts \
+  -H "Authorization: Bearer YOUR_API_KEY"</div>
+
+                <p><strong>Sample Response:</strong></p>
+                <div class="code-block">{
+  "transcripts": [
+    {
+      "id": "transcript_123",
+      "speaker_name": "John Manager",
+      "content": "Let's start with project status updates",
+      "start_time_ms": 5420,
+      "confidence_score": 0.97,
+      "is_final": true
+    }
+  ]
+}</div>
+            </div>
+
+            <div class="step">
+                <h3><span class="step-number">5</span>Get AI Insights</h3>
+                <p>Retrieve AI-powered insights and analysis:</p>
+                
+                <div class="code-block">curl -X GET https://api.yourvideoagent.com/v1/interviews/{session_id}/insights \
+  -H "Authorization: Bearer YOUR_API_KEY"</div>
+
+                <p><strong>Sample Response:</strong></p>
+                <div class="code-block">{
+  "insights": [
+    {
+      "type": "communication_assessment",
+      "title": "Strong Communication Skills",
+      "content": "Candidate demonstrates excellent verbal communication...",
+      "confidence_score": 0.89,
+      "priority": 8
+    }
+  ],
+  "summary": {
+    "overall_score": 8.2,
+    "recommendation": "Strong candidate, recommended for next round"
+  }
+}</div>
+            </div>
+
+            <div class="step">
+                <h3><span class="step-number">6</span>Stop the Session</h3>
+                <p>When the meeting is complete, stop the AI bot:</p>
+                
+                <div class="code-block">curl -X POST https://api.yourvideoagent.com/v1/interviews/{session_id}/stop \
+  -H "Authorization: Bearer YOUR_API_KEY"</div>
+
+                <p>This will remove the bot from the meeting and finalize all analysis.</p>
+            </div>
+
+            <h2>🔗 Webhook Integration (Optional)</h2>
+            <div class="step">
+                <p>For real-time updates, configure webhooks in your dashboard to receive instant notifications when:</p>
+                <ul>
+                    <li>📝 New transcripts are available</li>
+                    <li>🧠 AI insights are generated</li>
+                    <li>✅ Session status changes</li>
+                </ul>
+
+                <p><strong>Example webhook payload:</strong></p>
+                <div class="code-block">{
+  "event": "transcript.received",
+  "session_id": "session_abc123",
+  "data": {
+    "transcript": {
+      "speaker_name": "Team Member",
+      "content": "I think we should prioritize the mobile features...",
+      "confidence_score": 0.95
+    }
+  }
+}</div>
+            </div>
+
+            <h2>🎯 Example Use Cases</h2>
+            <div class="step">
+                <h3>Platform Integration</h3>
+                <p>Integrate meeting analysis into your existing platform:</p>
+                <div class="code-block">// When scheduling a meeting in your system
+const session = await createSession({
+  meetingType: 'team_sync',
+  participants: teamMembers,
+  meetingUrl: zoomLink
+});
+
+// Start AI analysis when meeting begins
+await startAIAnalysis(session.id);
+
+// Get insights for decision making
+const insights = await getSessionInsights(session.id);</div>
+            </div>
+
+            <div class="step">
+                <h3>Multi-Client Dashboard</h3>
+                <p>Build a dashboard to manage multiple client sessions:</p>
+                <div class="code-block">// Batch create sessions for multiple clients
+const sessions = await Promise.all(
+  meetings.map(meeting => 
+    createSession({
+      title: `${meeting.type} - ${meeting.client}`,
+      meeting_url: meeting.url,
+      client_id: meeting.client_id
+    })
+  )
+);
+
+// Monitor all active sessions
+const activeSessions = await getActiveSessions();
+const realTimeInsights = await Promise.all(
+  activeSessions.map(s => getSessionInsights(s.id))
+);</div>
+            </div>
+
+            <div class="success">
+                <h3>🎉 You're Ready!</h3>
+                <p>You now have everything you need to integrate YourVideoAgent API into your application. Here are your next steps:</p>
+                <ul>
+                    <li>📖 <a href="/docs/api-reference.html" class="button">Read Full API Documentation</a></li>
+                    <li>🛠️ <a href="#" class="button">Download SDK (Python/Node.js/PHP)</a></li>
+                    <li>💬 <a href="mailto:api-support@yourvideoagent.com" class="button">Contact API Support</a></li>
+                </ul>
+            </div>
+
+            <h2>💡 Best Practices</h2>
+            <div class="step">
+                <ul>
+                    <li><strong>🔐 Security:</strong> Always use HTTPS and keep your API keys secure</li>
+                    <li><strong>⚡ Performance:</strong> Use webhooks for real-time updates instead of polling</li>
+                    <li><strong>🔄 Reliability:</strong> Implement retry logic for failed requests</li>
+                    <li><strong>📊 Monitoring:</strong> Track your API usage and rate limits</li>
+                    <li><strong>🧪 Testing:</strong> Use our sandbox environment for development</li>
+                </ul>
+            </div>
+
+            <div class="warning">
+                <h3>🚨 Common Gotchas</h3>
+                <ul>
+                    <li>Meeting URLs must be valid and accessible when the bot tries to join</li>
+                    <li>Some meeting platforms require the bot to be admitted - inform participants</li>
+                    <li>Transcription quality depends on audio quality and speaker clarity</li>
+                    <li>AI insights are generated after sufficient conversation content is available</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <div class="container">
+            <p>&copy; 2025 YourVideoAgent. All rights reserved.</p>
+            <p>Questions? Email us at <a href="mailto:api-support@yourvideoagent.com" style="color: #9ae6b4;">api-support@yourvideoagent.com</a></p>
+        </div>
+    </div>
+</body>
+</html>
