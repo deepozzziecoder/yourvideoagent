@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"io"
 	"log"
 	"net/http"
@@ -49,7 +50,9 @@ func (h *WebhookHandler) HandleRecallWebhook(w http.ResponseWriter, r *http.Requ
 
 	// Process webhook asynchronously to avoid blocking Recall.ai
 	go func() {
-		ctx := r.Context()
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer cancel()
+
 		if err := h.webhookService.ProcessWebhook(ctx, body); err != nil {
 			log.Printf("[Webhook:%s] Failed to process webhook: %v", requestID, err)
 			// In production, you might want to retry failed webhooks

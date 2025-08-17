@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { useApiClient } from '../services/apiClient';
 
 interface PricingPlan {
   name: string;
@@ -9,7 +11,7 @@ interface PricingPlan {
   features: string[];
   recommended?: boolean;
   stripeId: string;
-  credits: number;
+  credits: number | string;
 }
 
 const pricingPlans: PricingPlan[] = [
@@ -18,50 +20,37 @@ const pricingPlans: PricingPlan[] = [
     price: '$75',
     description: 'Perfect for small teams getting started with AI meeting analysis',
     features: [
-      '15 sessions/month',
+      '50 sessions/month',
       'Basic AI insights',
+      'Real-time transcription',
+      '2 specialized bots',
       'Email support',
       '5GB storage',
       'Standard integrations',
       'Buy additional credits as needed'
     ],
-    stripeId: 'price_starter',
-    credits: 15
+    stripeId: 'price_1Rvsq4E0n991lkICx8pZhedG',
+    credits: 50
   },
   {
     name: 'Professional',
     price: '$199',
     description: 'Advanced features for growing companies',
     features: [
-      '50 sessions/month',
-      'Advanced AI insights',
+      '250 sessions/month',
+      'Real-time AI insights',
+      'Live sentiment tracking',
+      'Unlimited specialized bots',
+      'Custom bot configurations',
       'Priority support',
       '50GB storage',
-      'Custom integrations',
       'Team collaboration',
       'API access',
       'Bulk credit discounts'
     ],
     recommended: true,
-    stripeId: 'price_professional',
-    credits: 50
-  },
-  {
-    name: 'Enterprise',
-    price: '$499',
-    description: 'Scale with premium support and custom features',
-    features: [
-      '200 sessions/month',
-      'Custom AI models',
-      'Dedicated support',
-      'Unlimited storage',
-      'White-label solution',
-      'SSO integration',
-      'Custom deployment',
-      'Volume pricing for credits'
-    ],
-    stripeId: 'price_enterprise',
-    credits: 200
+    stripeId: 'price_1RvsqUE0n991lkIC4Q576ys2',
+    credits: 250
   }
 ];
 
@@ -100,22 +89,46 @@ const creditPackages = [
 
 export const LandingPage: React.FC = () => {
   const [email, setEmail] = useState('');
-  const [isSigningUp, setIsSigningUp] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const { tokens } = useAuth();
+  const apiClient = useApiClient();
+  const navigate = useNavigate();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSigningUp(true);
-    
-    // TODO: Implement signup logic
-    setTimeout(() => {
-      setIsSigningUp(false);
-      alert('Thank you for signing up! Check your email for next steps.');
-    }, 2000);
+    if (email) {
+      navigate('/signup', { state: { email } });
+    }
   };
 
   const handlePlanSelect = async (planId: string) => {
-    // TODO: Integrate with Stripe checkout
-    console.log('Selected plan:', planId);
+    try {
+      setIsLoading(true);
+
+      // Check if user is logged in
+      if (!tokens) {
+        // Redirect to signup with plan selection
+        navigate('/signup', { state: { selectedPlan: planId } });
+        return;
+      }
+
+      // Create Stripe checkout session
+      const response = await apiClient.post<{ url: string }>('/stripe/checkout-session', {
+        priceId: planId,
+        successUrl: `${window.location.origin}/dashboard?success=true`,
+        cancelUrl: `${window.location.origin}/pricing?cancelled=true`
+      });
+
+      // Redirect to Stripe checkout
+      if (response.url) {
+        window.location.href = response.url;
+      }
+    } catch (error) {
+      console.error('Failed to create checkout session:', error);
+      alert('Failed to start checkout. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -161,11 +174,12 @@ export const LandingPage: React.FC = () => {
           <div className="text-center">
             <h1 className="text-4xl tracking-tight font-extrabold text-gray-900 sm:text-5xl md:text-6xl">
               <span className="block">AI-Powered</span>
-              <span className="block text-blue-600">Video Analysis</span>
+              <span className="block text-blue-600">Real-Time Meeting Intelligence</span>
             </h1>
             <p className="mt-3 max-w-md mx-auto text-base text-gray-500 sm:text-lg md:mt-5 md:text-xl md:max-w-3xl">
-              Transform your video meetings with real-time AI insights, automated transcription, and intelligent analysis. 
-              Perfect for interviews, sales calls, team meetings, support calls, and more.
+              Transform your video meetings with live AI insights, specialized bots for every meeting type, and real-time 
+              analysis that helps you make better decisions as conversations unfold. Perfect for interviews, sales calls, 
+              team meetings, support calls, and more.
             </p>
             <div className="mt-5 max-w-md mx-auto sm:flex sm:justify-center md:mt-8">
               <div className="rounded-md shadow">
@@ -195,10 +209,11 @@ export const LandingPage: React.FC = () => {
           <div className="lg:text-center">
             <h2 className="text-base text-blue-600 font-semibold tracking-wide uppercase">Features</h2>
             <p className="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 sm:text-4xl">
-              Everything you need for smarter video meetings
+              Everything you need for intelligent video meetings
             </p>
             <p className="mt-4 max-w-2xl text-xl text-gray-500 lg:mx-auto">
-              Our AI-powered platform provides comprehensive meeting analysis and insights to help you make better decisions from every video call.
+              Our AI-powered platform provides real-time insights, specialized bots, and comprehensive meeting analysis 
+              to help you make better decisions from every video call.
             </p>
           </div>
 
@@ -206,12 +221,39 @@ export const LandingPage: React.FC = () => {
             <div className="space-y-10 md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-10">
               <div className="relative">
                 <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
+                  <span className="text-xl">⚡</span>
+                </div>
+                <div className="ml-16">
+                  <h3 className="text-lg leading-6 font-medium text-gray-900">Real-Time Insights</h3>
+                  <p className="mt-2 text-base text-gray-500">
+                    Get live AI analysis as your meeting unfolds - track sentiment, engagement levels, key topics, 
+                    and red flags in real-time with configurable alerts.
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative">
+                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
+                  <span className="text-xl">�</span>
+                </div>
+                <div className="ml-16">
+                  <h3 className="text-lg leading-6 font-medium text-gray-900">Specialized AI Bots</h3>
+                  <p className="mt-2 text-base text-gray-500">
+                    Deploy purpose-built bots for interviews, sales calls, customer support, or team meetings. 
+                    Each bot is optimized for specific use cases and analysis goals.
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative">
+                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
                   <span className="text-xl">🎙️</span>
                 </div>
                 <div className="ml-16">
                   <h3 className="text-lg leading-6 font-medium text-gray-900">Real-time Transcription</h3>
                   <p className="mt-2 text-base text-gray-500">
-                    Get accurate, real-time transcription with speaker identification and timestamps for every meeting.
+                    Get accurate, real-time transcription with speaker identification, timestamps, and live streaming 
+                    that feeds directly into our AI analysis pipeline.
                   </p>
                 </div>
               </div>
@@ -221,45 +263,23 @@ export const LandingPage: React.FC = () => {
                   <span className="text-xl">🧠</span>
                 </div>
                 <div className="ml-16">
-                  <h3 className="text-lg leading-6 font-medium text-gray-900">AI Insights</h3>
+                  <h3 className="text-lg leading-6 font-medium text-gray-900">Intelligent Alerts</h3>
                   <p className="mt-2 text-base text-gray-500">
-                    Advanced AI analysis provides insights into communication patterns, engagement levels, and key discussion points.
+                    Receive actionable alerts during meetings when AI detects low engagement, missed opportunities, 
+                    or important conversation patterns that need attention.
                   </p>
                 </div>
               </div>
 
               <div className="relative">
                 <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
-                  <span className="text-xl">🤖</span>
+                  <span className="text-xl">�</span>
                 </div>
                 <div className="ml-16">
-                  <h3 className="text-lg leading-6 font-medium text-gray-900">Automated Recording</h3>
+                  <h3 className="text-lg leading-6 font-medium text-gray-900">Multi-Bot Management</h3>
                   <p className="mt-2 text-base text-gray-500">
-                    Our AI bot automatically joins your video calls and handles recording without any manual intervention.
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative">
-                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
-                  <span className="text-xl">📊</span>
-                </div>
-                <div className="ml-16">
-                  <h3 className="text-lg leading-6 font-medium text-gray-900">Analytics Dashboard</h3>
-                  <p className="mt-2 text-base text-gray-500">
-                    Comprehensive analytics and reporting to track your meeting performance and identify key insights.
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative">
-                <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white">
-                  <span className="text-xl">🔗</span>
-                </div>
-                <div className="ml-16">
-                  <h3 className="text-lg leading-6 font-medium text-gray-900">Easy Integration</h3>
-                  <p className="mt-2 text-base text-gray-500">
-                    Seamlessly integrate with your existing HR tools and video conferencing platforms.
+                    Manage multiple specialized bots from a single dashboard. Configure each bot's analysis goals, 
+                    insight frequency, and alert triggers to match your specific needs.
                   </p>
                 </div>
               </div>
@@ -271,7 +291,8 @@ export const LandingPage: React.FC = () => {
                 <div className="ml-16">
                   <h3 className="text-lg leading-6 font-medium text-gray-900">White-label Ready</h3>
                   <p className="mt-2 text-base text-gray-500">
-                    Customize the platform with your brand and offer AI meeting analysis services to your clients.
+                    Customize the platform with your brand and offer AI meeting analysis services to your clients 
+                    with full multi-tenant support and branded experiences.
                   </p>
                 </div>
               </div>
@@ -302,9 +323,10 @@ export const LandingPage: React.FC = () => {
                 <div className="flex items-center justify-center h-16 w-16 rounded-full bg-blue-100 text-blue-600 mx-auto text-2xl font-bold">
                   1
                 </div>
-                <h3 className="mt-4 text-lg font-medium text-gray-900">Schedule Session</h3>
+                <h3 className="mt-4 text-lg font-medium text-gray-900">Configure Your Bot</h3>
                 <p className="mt-2 text-base text-gray-500">
-                  Create a session in our platform and configure the AI analysis goals for your meeting type.
+                  Choose from specialized bot templates (Interview, Sales, Support, Meeting) and configure 
+                  real-time insights, analysis frequency, and alert triggers.
                 </p>
               </div>
 
@@ -312,9 +334,10 @@ export const LandingPage: React.FC = () => {
                 <div className="flex items-center justify-center h-16 w-16 rounded-full bg-blue-100 text-blue-600 mx-auto text-2xl font-bold">
                   2
                 </div>
-                <h3 className="mt-4 text-lg font-medium text-gray-900">AI Bot Joins</h3>
+                <h3 className="mt-4 text-lg font-medium text-gray-900">AI Bot Joins & Analyzes</h3>
                 <p className="mt-2 text-base text-gray-500">
-                  Our AI assistant automatically joins your video call and starts recording and transcribing.
+                  Your specialized AI bot automatically joins the video call and starts real-time transcription, 
+                  analysis, and insight generation based on your configured goals.
                 </p>
               </div>
 
@@ -322,12 +345,231 @@ export const LandingPage: React.FC = () => {
                 <div className="flex items-center justify-center h-16 w-16 rounded-full bg-blue-100 text-blue-600 mx-auto text-2xl font-bold">
                   3
                 </div>
-                <h3 className="mt-4 text-lg font-medium text-gray-900">Get Insights</h3>
+                <h3 className="mt-4 text-lg font-medium text-gray-900">Live Insights & Reports</h3>
                 <p className="mt-2 text-base text-gray-500">
-                  Receive comprehensive AI-powered insights and analysis immediately after your meeting session.
+                  View real-time insights as your meeting progresses, receive actionable alerts, and get 
+                  comprehensive analysis immediately after the session ends.
                 </p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Real-Time Insights Showcase */}
+      <section className="py-12 bg-gradient-to-r from-blue-50 to-indigo-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="lg:text-center">
+            <h2 className="text-base text-blue-600 font-semibold tracking-wide uppercase">Live Intelligence</h2>
+            <p className="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 sm:text-4xl">
+              Real-Time Insights That Make a Difference
+            </p>
+            <p className="mt-4 max-w-2xl text-xl text-gray-600 lg:mx-auto">
+              Don't wait until after the meeting to know what matters. Our AI analyzes conversations in real-time 
+              and provides actionable insights as they happen.
+            </p>
+          </div>
+
+          <div className="mt-12 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-center">
+            <div>
+              <h3 className="text-2xl font-bold text-gray-900 sm:text-3xl">
+                See the conversation unfold with AI insights
+              </h3>
+              <p className="mt-3 text-lg text-gray-600">
+                Our real-time analysis engine processes speech patterns, sentiment, engagement levels, and conversation flow 
+                to give you live insights that help you navigate meetings more effectively.
+              </p>
+
+              <div className="mt-8 space-y-4">
+                <div className="flex items-start">
+                  <div className="flex-shrink-0">
+                    <div className="flex items-center justify-center h-8 w-8 rounded-md bg-green-500 text-white text-sm font-bold">
+                      ⚡
+                    </div>
+                  </div>
+                  <div className="ml-3">
+                    <h4 className="text-lg font-medium text-gray-900">Live Sentiment Tracking</h4>
+                    <p className="mt-1 text-base text-gray-600">
+                      Monitor conversation tone and emotional indicators in real-time to adjust your approach dynamically.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start">
+                  <div className="flex-shrink-0">
+                    <div className="flex items-center justify-center h-8 w-8 rounded-md bg-yellow-500 text-white text-sm font-bold">
+                      🎯
+                    </div>
+                  </div>
+                  <div className="ml-3">
+                    <h4 className="text-lg font-medium text-gray-900">Engagement Alerts</h4>
+                    <p className="mt-1 text-base text-gray-600">
+                      Get notified when participation drops or when someone seems disengaged, so you can re-engage them.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start">
+                  <div className="flex-shrink-0">
+                    <div className="flex items-center justify-center h-8 w-8 rounded-md bg-red-500 text-white text-sm font-bold">
+                      🚨
+                    </div>
+                  </div>
+                  <div className="ml-3">
+                    <h4 className="text-lg font-medium text-gray-900">Smart Opportunity Detection</h4>
+                    <p className="mt-1 text-base text-gray-600">
+                      AI identifies missed opportunities, follow-up moments, and key decision points as they happen.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-10 lg:mt-0">
+              <div className="bg-white rounded-lg shadow-xl p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="text-lg font-semibold text-gray-900">Live Insights Panel</h4>
+                  <span className="flex items-center text-sm text-green-600">
+                    <span className="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></span>
+                    Live
+                  </span>
+                </div>
+                
+                <div className="space-y-3">
+                  <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3">
+                    <div className="flex items-center">
+                      <span className="text-yellow-600 font-medium text-sm">⚠️ Engagement Alert</span>
+                      <span className="ml-auto text-xs text-gray-500">2s ago</span>
+                    </div>
+                    <p className="text-sm text-gray-700 mt-1">Participant seems less engaged. Consider asking a direct question.</p>
+                  </div>
+                  
+                  <div className="bg-green-50 border-l-4 border-green-400 p-3">
+                    <div className="flex items-center">
+                      <span className="text-green-600 font-medium text-sm">✅ Positive Sentiment</span>
+                      <span className="ml-auto text-xs text-gray-500">15s ago</span>
+                    </div>
+                    <p className="text-sm text-gray-700 mt-1">Great rapport building! Conversation tone is very positive.</p>
+                  </div>
+                  
+                  <div className="bg-blue-50 border-l-4 border-blue-400 p-3">
+                    <div className="flex items-center">
+                      <span className="text-blue-600 font-medium text-sm">💡 Key Topic</span>
+                      <span className="ml-auto text-xs text-gray-500">32s ago</span>
+                    </div>
+                    <p className="text-sm text-gray-700 mt-1">Important discussion about project timelines. Consider follow-up.</p>
+                  </div>
+                </div>
+                
+                <div className="mt-4 pt-4 border-t border-gray-200">
+                  <div className="text-sm text-gray-600">
+                    <div className="flex justify-between">
+                      <span>Speaking time balance:</span>
+                      <span className="font-medium">65% / 35%</span>
+                    </div>
+                    <div className="flex justify-between mt-1">
+                      <span>Overall sentiment:</span>
+                      <span className="font-medium text-green-600">Positive</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Multi-Bot Management Section */}
+      <section className="py-12 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="lg:text-center">
+            <h2 className="text-base text-blue-600 font-semibold tracking-wide uppercase">Specialized Bots</h2>
+            <p className="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 sm:text-4xl">
+              Purpose-Built AI for Every Meeting Type
+            </p>
+            <p className="mt-4 max-w-2xl text-xl text-gray-500 lg:mx-auto">
+              Deploy specialized AI bots optimized for different meeting types. Each bot comes with pre-configured 
+              analysis goals and can be customized for your specific needs.
+            </p>
+          </div>
+
+          <div className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
+            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
+              <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mx-auto mb-4">
+                <span className="text-white text-xl">💼</span>
+              </div>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Interview Bot</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Optimized for candidate evaluation, skill assessment, and cultural fit analysis.
+              </p>
+              <div className="space-y-2 text-xs text-gray-500">
+                <div>• Candidate evaluation metrics</div>
+                <div>• Skills assessment tracking</div>
+                <div>• Bias detection alerts</div>
+                <div>• Interview quality scoring</div>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
+              <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mx-auto mb-4">
+                <span className="text-white text-xl">💰</span>
+              </div>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Sales Bot</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Focused on deal progression, objection handling, and closing opportunities.
+              </p>
+              <div className="space-y-2 text-xs text-gray-500">
+                <div>• Buying signal detection</div>
+                <div>• Objection identification</div>
+                <div>• Next steps tracking</div>
+                <div>• Closing opportunity alerts</div>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
+              <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center mx-auto mb-4">
+                <span className="text-white text-xl">🛠️</span>
+              </div>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Support Bot</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Designed for customer satisfaction, issue resolution, and support quality.
+              </p>
+              <div className="space-y-2 text-xs text-gray-500">
+                <div>• Issue categorization</div>
+                <div>• Resolution effectiveness</div>
+                <div>• Customer satisfaction tracking</div>
+                <div>• Escalation recommendations</div>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
+              <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
+                <span className="text-white text-xl">👥</span>
+              </div>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Meeting Bot</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                General purpose bot for team meetings, planning sessions, and collaboration.
+              </p>
+              <div className="space-y-2 text-xs text-gray-500">
+                <div>• Action items extraction</div>
+                <div>• Decision point tracking</div>
+                <div>• Participation balance</div>
+                <div>• Meeting effectiveness</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8 text-center">
+            <p className="text-sm text-gray-600 mb-4">
+              Each bot can be customized with your specific analysis goals, insight frequency, and alert triggers.
+            </p>
+            <Link
+              to="/signup"
+              className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
+            >
+              Start Managing Your Bots
+              <span className="ml-2">→</span>
+            </Link>
           </div>
         </div>
       </section>
@@ -465,17 +707,25 @@ export const LandingPage: React.FC = () => {
                             {plan.name}
                           </h3>
                           <div className="mt-4 flex items-center justify-center">
-                            <span className="px-3 flex items-start text-6xl tracking-tight text-gray-900">
-                              <span className="mt-2 mr-2 text-4xl font-medium">$</span>
-                              <span className="font-extrabold">
-                                {plan.price.replace('$', '')}
+                            {plan.price === 'Custom' ? (
+                              <span className="px-3 text-5xl font-extrabold text-gray-900">
+                                Custom
                               </span>
-                            </span>
-                            <span className="text-xl font-medium text-gray-500">/month</span>
+                            ) : (
+                              <>
+                                <span className="px-3 flex items-start text-6xl tracking-tight text-gray-900">
+                                  <span className="mt-2 mr-2 text-4xl font-medium">$</span>
+                                  <span className="font-extrabold">
+                                    {plan.price.replace('$', '')}
+                                  </span>
+                                </span>
+                                <span className="text-xl font-medium text-gray-500">/month</span>
+                              </>
+                            )}
                           </div>
                           <div className="mt-2 text-center">
                             <span className="text-lg font-semibold text-blue-600">
-                              {plan.credits} session credits included
+                              {plan.credits === 'Unlimited' ? 'Unlimited sessions' : `${plan.credits} session credits included`}
                             </span>
                           </div>
                           <p className="mt-3 text-lg text-gray-500 text-center">
@@ -498,13 +748,14 @@ export const LandingPage: React.FC = () => {
                           <div className="rounded-lg shadow-md">
                             <button
                               onClick={() => handlePlanSelect(plan.stripeId)}
+                              disabled={isLoading}
                               className={`block w-full text-center rounded-lg border border-transparent px-6 py-3 text-base font-medium ${
                                 plan.recommended
-                                  ? 'bg-blue-600 text-white hover:bg-blue-700'
-                                  : 'bg-gray-800 text-white hover:bg-gray-900'
-                              }`}
+                                  ? 'bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-400'
+                                  : 'bg-gray-800 text-white hover:bg-gray-900 disabled:bg-gray-600'
+                              } disabled:cursor-not-allowed`}
                             >
-                              {plan.price === 'Custom' ? 'Contact Sales' : 'Start Free Trial'}
+                              {isLoading ? 'Processing...' : 'Start Free Trial'}
                             </button>
                           </div>
                         </div>
@@ -590,7 +841,7 @@ export const LandingPage: React.FC = () => {
             <span className="block">Start your free trial today.</span>
           </h2>
           <p className="mt-4 text-lg leading-6 text-blue-200">
-            Join thousands of companies already using YourVideoAgent to improve their hiring process.
+            Join thousands of companies already using YourVideoAgent to transform their meetings with real-time AI insights and specialized bots.
           </p>
           <form onSubmit={handleSignup} className="mt-8 sm:flex justify-center">
             <label htmlFor="email-address" className="sr-only">
@@ -610,10 +861,10 @@ export const LandingPage: React.FC = () => {
             <div className="mt-3 rounded-md shadow sm:mt-0 sm:ml-3 sm:flex-shrink-0">
               <button
                 type="submit"
-                disabled={isSigningUp}
+                disabled={isLoading}
                 className="w-full flex items-center justify-center px-5 py-3 border border-transparent text-base font-medium rounded-md text-blue-600 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-blue-600 focus:ring-white disabled:opacity-50"
               >
-                {isSigningUp ? 'Signing up...' : 'Get Started'}
+                {isLoading ? 'Getting Started...' : 'Get Started'}
               </button>
             </div>
           </form>

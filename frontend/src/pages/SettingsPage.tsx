@@ -378,50 +378,6 @@ const SettingsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* API Configuration */}
-      <div className="card">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center space-x-2">
-            <Users className="w-5 h-5 text-red-600" />
-            <h3 className="text-lg font-semibold text-gray-900">API Configuration</h3>
-          </div>
-          <button
-            onClick={() => setShowApiKeys(!showApiKeys)}
-            className="flex items-center space-x-2 text-sm text-gray-600 hover:text-gray-800"
-          >
-            {showApiKeys ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            <span>{showApiKeys ? 'Hide' : 'Show'} API Keys</span>
-          </button>
-        </div>
-
-        {showApiKeys && (
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-gray-900 block mb-2">Recall.ai API Key</label>
-              <input
-                type="password"
-                value={settings.recallApiKey}
-                onChange={(e) => handleSettingChange('recallApiKey', e.target.value)}
-                className="input-field"
-                placeholder="Enter your Recall.ai API key"
-              />
-              <p className="text-xs text-gray-500 mt-1">Required for video recording functionality</p>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-gray-900 block mb-2">Google Gemini API Key</label>
-              <input
-                type="password"
-                value={settings.geminiApiKey}
-                onChange={(e) => handleSettingChange('geminiApiKey', e.target.value)}
-                className="input-field"
-                placeholder="Enter your Google Gemini API key"
-              />
-              <p className="text-xs text-gray-500 mt-1">Required for AI analysis features</p>
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 };

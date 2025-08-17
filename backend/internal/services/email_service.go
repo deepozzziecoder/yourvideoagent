@@ -192,10 +192,10 @@ func (es *EmailService) SendPaymentReceipt(ctx context.Context, userID uuid.UUID
 }
 
 // SendLowCreditsAlert sends a low credits warning email
-func (es *EmailService) SendLowCreditsAlert(ctx context.Context, userID uuid.UUID, orgID uuid.UUID, email, name string, creditsRemaining int, purchaseLink string) error {
+func (es *EmailService) SendLowCreditsAlert(ctx context.Context, userID *uuid.UUID, orgID uuid.UUID, email, name string, creditsRemaining int, purchaseLink string) error {
 	return es.SendEmail(ctx, EmailData{
 		OrganizationID: &orgID,
-		UserID:         &userID,
+		UserID:         userID,
 		Type:           "low_credits",
 		To:             email,
 		TemplateData: map[string]interface{}{

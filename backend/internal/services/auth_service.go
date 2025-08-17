@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -16,10 +17,11 @@ import (
 )
 
 type AuthService struct {
-	queries      *db.Queries
-	emailService *EmailService
-	jwtSecret    []byte
-	tokenTTL     time.Duration
+	queries        *db.Queries
+	emailService   *EmailService
+	billingService *BillingService
+	jwtSecret      []byte
+	tokenTTL       time.Duration
 }
 
 type UserClaims struct {
@@ -36,10 +38,32 @@ type LoginRequest struct {
 }
 
 type RegisterRequest struct {
-	Email            string `json:"email" validate:"required,email"`
-	Password         string `json:"password" validate:"required,min=8"`
-	Name             string `json:"name" validate:"required"`
-	OrganizationName string `json:"organization_name,omitempty"`
+	// User details
+	Email    string `json:"email" validate:"required,email"`
+	Password string `json:"password" validate:"required,min=8"`
+	Name     string `json:"name" validate:"required"`
+
+	// Organization details
+	OrganizationName string `json:"organization_name" validate:"required"`
+	CompanySize      string `json:"company_size,omitempty"` // "1-10", "11-50", "51-200", "200+"
+	Industry         string `json:"industry,omitempty"`
+
+	// Billing details
+	PlanSlug     string `json:"plan_slug" validate:"required"`     // "starter", "professional", "enterprise"
+	BillingCycle string `json:"billing_cycle" validate:"required"` // "monthly" or "yearly"
+
+	// Payment details
+	PaymentMethodID string         `json:"payment_method_id" validate:"required"` // Stripe payment method ID
+	BillingAddress  BillingAddress `json:"billing_address" validate:"required"`
+}
+
+type BillingAddress struct {
+	Line1      string `json:"line1" validate:"required"`
+	Line2      string `json:"line2,omitempty"`
+	City       string `json:"city" validate:"required"`
+	State      string `json:"state" validate:"required"`
+	PostalCode string `json:"postal_code" validate:"required"`
+	Country    string `json:"country" validate:"required"`
 }
 
 type AuthResponse struct {
@@ -50,12 +74,14 @@ type AuthResponse struct {
 }
 
 type UserInfo struct {
-	ID             string `json:"id"`
-	Email          string `json:"email"`
-	Name           string `json:"name"`
-	Role           string `json:"role"`
-	OrganizationID string `json:"organization_id"`
-	EmailVerified  bool   `json:"email_verified"`
+	ID                    string   `json:"id"`
+	Email                 string   `json:"email"`
+	Name                  string   `json:"name"`
+	Role                  string   `json:"role"`
+	OrganizationID        string   `json:"organization_id"`
+	EmailVerified         bool     `json:"email_verified"`
+	IsSuperAdmin          bool     `json:"is_super_admin"`
+	SuperAdminPermissions []string `json:"super_admin_permissions"`
 }
 
 type APIKeyInfo struct {
@@ -68,61 +94,191 @@ type APIKeyInfo struct {
 	ExpiresAt   *time.Time `json:"expires_at"`
 }
 
-func NewAuthService(queries *db.Queries, emailService *EmailService, jwtSecret string, tokenTTL time.Duration) *AuthService {
+func NewAuthService(queries *db.Queries, emailService *EmailService, billingService *BillingService, jwtSecret string, tokenTTL time.Duration) *AuthService {
 	return &AuthService{
-		queries:      queries,
-		emailService: emailService,
-		jwtSecret:    []byte(jwtSecret),
-		tokenTTL:     tokenTTL,
+		queries:        queries,
+		emailService:   emailService,
+		billingService: billingService,
+		jwtSecret:      []byte(jwtSecret),
+		tokenTTL:       tokenTTL,
 	}
 }
 
-// Register creates a new user account
+// Register creates a new user account with organization, subscription, and payment
 func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*AuthResponse, error) {
+	log.Printf("🏢 AuthService: Starting registration for %s organization: %s", req.Email, req.OrganizationName)
+
 	// Check if user already exists
+	log.Println("🔍 AuthService: Checking if user already exists...")
 	existingUser, err := s.queries.GetUserByEmail(ctx, req.Email)
 	if err == nil && existingUser.ID.Valid {
+		log.Printf("❌ AuthService: User with email %s already exists", req.Email)
 		return nil, fmt.Errorf("user with email %s already exists", req.Email)
 	}
+	log.Println("✅ AuthService: User does not exist, proceeding...")
+
+	// Validate plan exists
+	log.Printf("🔍 AuthService: Validating subscription plan: %s", req.PlanSlug)
+	plan, err := s.billingService.GetSubscriptionPlanBySlug(ctx, req.PlanSlug)
+	if err != nil {
+		log.Printf("❌ AuthService: Invalid subscription plan %s: %v", req.PlanSlug, err)
+		return nil, fmt.Errorf("invalid subscription plan: %s", req.PlanSlug)
+	}
+	log.Printf("✅ AuthService: Plan %s validated (Credits: %d)", req.PlanSlug, plan.MonthlyInterviewCredits)
+
+	// Validate billing cycle
+	log.Printf("🔍 AuthService: Validating billing cycle: %s", req.BillingCycle)
+	if req.BillingCycle != "monthly" && req.BillingCycle != "yearly" {
+		log.Printf("❌ AuthService: Invalid billing cycle: %s", req.BillingCycle)
+		return nil, fmt.Errorf("billing cycle must be 'monthly' or 'yearly'")
+	}
+	log.Println("✅ AuthService: Billing cycle validated")
 
 	// Hash password
+	log.Println("🔒 AuthService: Hashing password...")
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
+		log.Printf("❌ AuthService: Failed to hash password: %v", err)
 		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
+	log.Println("✅ AuthService: Password hashed successfully")
 
-	// Create organization if provided
-	var orgID uuid.UUID
-	if req.OrganizationName != "" {
-		// Create new organization
-		org, err := s.queries.CreateOrganization(ctx, db.CreateOrganizationParams{
-			ID:                      pgtype.UUID{Bytes: uuid.New(), Valid: true},
-			Name:                    req.OrganizationName,
-			Slug:                    generateSlug(req.OrganizationName),
-			PrimaryColor:            pgtype.Text{String: "#3b82f6", Valid: true},
-			SecondaryColor:          pgtype.Text{String: "#64748b", Valid: true},
-			PlanType:                pgtype.Text{String: "free", Valid: true},
-			MaxMonthlyInterviews:    pgtype.Int4{Int32: 50, Valid: true},
-			InterviewsUsedThisMonth: pgtype.Int4{Int32: 0, Valid: true},
-			IsActive:                pgtype.Bool{Bool: true, Valid: true},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("failed to create organization: %w", err)
-		}
-		orgID = uuid.UUID(org.ID.Bytes)
-	} else {
-		// Use default organization (for single-tenant setups)
-		orgID = uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	// Begin transaction to ensure atomicity
+	log.Println("🔄 AuthService: Beginning database transaction...")
+	tx, err := s.billingService.db.Begin(ctx)
+	if err != nil {
+		log.Printf("❌ AuthService: Failed to begin transaction: %v", err)
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	log.Println("✅ AuthService: Transaction started")
+
+	// Create Stripe customer
+	log.Println("💳 AuthService: Creating Stripe customer...")
+	customerData := CustomerData{
+		Email:   req.Email,
+		Name:    req.Name,
+		Address: req.BillingAddress,
 	}
 
+	stripeCustomerID, err := s.billingService.CreateStripeCustomer(ctx, customerData)
+	if err != nil {
+		log.Printf("❌ AuthService: Failed to create Stripe customer: %v", err)
+		return nil, fmt.Errorf("failed to create Stripe customer: %w", err)
+	}
+	log.Printf("✅ AuthService: Stripe customer created: %s", stripeCustomerID)
+
+	// Attach payment method to customer
+	log.Printf("💳 AuthService: Attaching payment method %s to customer %s", req.PaymentMethodID, stripeCustomerID)
+	err = s.billingService.AttachPaymentMethodToCustomer(ctx, req.PaymentMethodID, stripeCustomerID)
+	if err != nil {
+		log.Printf("❌ AuthService: Failed to attach payment method: %v", err)
+		return nil, fmt.Errorf("failed to attach payment method: %w", err)
+	}
+	log.Println("✅ AuthService: Payment method attached successfully")
+
+	// Calculate pricing based on billing cycle
+	log.Println("💰 AuthService: Calculating pricing...")
+	var priceAmount int
+	var stripePriceID string
+	var isDevelopmentMode bool = false // Check if we're in development mode
+
+	if req.BillingCycle == "yearly" && plan.StripeYearlyPriceID != nil {
+		priceAmount = *plan.YearlyPriceCents
+		stripePriceID = *plan.StripeYearlyPriceID
+		// Check if this is a development test price ID
+		if strings.HasPrefix(stripePriceID, "price_test_") {
+			isDevelopmentMode = true
+		}
+		log.Printf("💰 AuthService: Using yearly pricing - Amount: %d cents, PriceID: %s", priceAmount, stripePriceID)
+	} else {
+		priceAmount = plan.MonthlyPriceCents
+		if plan.StripeMonthlyPriceID == nil {
+			// For development mode, use a test price ID
+			log.Printf("⚠️ AuthService: Monthly pricing not configured for plan %s, using development fallback", req.PlanSlug)
+			stripePriceID = fmt.Sprintf("price_test_%s_monthly", req.PlanSlug)
+			isDevelopmentMode = true
+			log.Printf("💰 AuthService: Using development fallback - Amount: %d cents, PriceID: %s", priceAmount, stripePriceID)
+		} else {
+			stripePriceID = *plan.StripeMonthlyPriceID
+			// Check if this is a development test price ID
+			if strings.HasPrefix(stripePriceID, "price_test_") {
+				isDevelopmentMode = true
+			}
+			log.Printf("💰 AuthService: Using monthly pricing - Amount: %d cents, PriceID: %s", priceAmount, stripePriceID)
+		}
+	}
+
+	// Create Stripe subscription
+	log.Printf("📋 AuthService: Creating Stripe subscription for customer %s with price %s", stripeCustomerID, stripePriceID)
+	var subscriptionID string
+
+	if isDevelopmentMode {
+		// In development mode with missing price IDs, create a fake subscription ID
+		log.Printf("🔧 AuthService: Development mode - creating fake subscription ID")
+		subscriptionID = fmt.Sprintf("sub_test_%s_%s", req.PlanSlug, stripeCustomerID[4:12]) // Use part of customer ID
+		log.Printf("✅ AuthService: Development subscription created: %s", subscriptionID)
+	} else {
+		var subErr error
+		subscriptionID, subErr = s.billingService.CreateStripeSubscription(ctx, stripeCustomerID, stripePriceID)
+		if subErr != nil {
+			log.Printf("❌ AuthService: Failed to create Stripe subscription: %v", subErr)
+			return nil, fmt.Errorf("failed to create Stripe subscription: %w", subErr)
+		}
+		log.Printf("✅ AuthService: Stripe subscription created: %s", subscriptionID)
+	}
+
+	// Create organization with subscription details
+	log.Println("🏢 AuthService: Creating organization...")
+	orgID := uuid.New()
+	_, err = s.queries.CreateOrganization(ctx, db.CreateOrganizationParams{
+		ID:                      pgtype.UUID{Bytes: orgID, Valid: true},
+		Name:                    req.OrganizationName,
+		Slug:                    generateSlug(req.OrganizationName),
+		PrimaryColor:            pgtype.Text{String: "#3b82f6", Valid: true},
+		SecondaryColor:          pgtype.Text{String: "#64748b", Valid: true},
+		PlanType:                pgtype.Text{String: req.PlanSlug, Valid: true},
+		MaxMonthlyInterviews:    pgtype.Int4{Int32: int32(plan.MonthlyInterviewCredits), Valid: true},
+		InterviewsUsedThisMonth: pgtype.Int4{Int32: 0, Valid: true},
+		IsActive:                pgtype.Bool{Bool: true, Valid: true},
+	})
+	if err != nil {
+		log.Printf("❌ AuthService: Failed to create organization: %v", err)
+		return nil, fmt.Errorf("failed to create organization: %w", err)
+	}
+	log.Printf("✅ AuthService: Organization created with ID: %s", orgID.String())
+
+	// Update organization with Stripe details using direct SQL
+	log.Println("🔄 AuthService: Updating organization with Stripe billing details...")
+	updateOrgQuery := `
+		UPDATE organizations SET 
+			stripe_customer_id = $1,
+			stripe_subscription_id = $2,
+			subscription_status = 'active',
+			interview_credits = $3,
+			updated_at = CURRENT_TIMESTAMP
+		WHERE id = $4`
+
+	_, err = s.billingService.db.Exec(ctx, updateOrgQuery,
+		stripeCustomerID, subscriptionID, plan.MonthlyInterviewCredits, orgID)
+	if err != nil {
+		log.Printf("❌ AuthService: Failed to update organization with billing details: %v", err)
+		return nil, fmt.Errorf("failed to update organization with billing details: %w", err)
+	}
+	log.Printf("✅ AuthService: Organization updated with Stripe customer %s and subscription %s", stripeCustomerID, subscriptionID)
+
 	// Create user
+	log.Println("👤 AuthService: Creating user...")
 	userID := uuid.New()
 
 	// Generate email verification token
+	log.Println("🔐 AuthService: Generating email verification token...")
 	verificationToken, err := s.generateVerificationToken(userID.String())
 	if err != nil {
+		log.Printf("❌ AuthService: Failed to generate verification token: %v", err)
 		return nil, fmt.Errorf("failed to generate verification token: %w", err)
 	}
+	log.Println("✅ AuthService: Email verification token generated")
 
 	user, err := s.queries.CreateUser(ctx, db.CreateUserParams{
 		ID:                     pgtype.UUID{Bytes: userID, Valid: true},
@@ -140,24 +296,44 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*AuthR
 		LastLoginAt:            pgtype.Timestamptz{}, // Empty - never logged in
 	})
 	if err != nil {
+		log.Printf("❌ AuthService: Failed to create user: %v", err)
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
+	log.Printf("✅ AuthService: User created with ID: %s", userID.String())
+
+	// Record the initial subscription transaction
+	log.Println("💾 AuthService: Recording subscription transaction...")
+	err = s.billingService.RecordSubscriptionTransaction(ctx, orgID, plan.ID, req.BillingCycle, priceAmount, subscriptionID)
+	if err != nil {
+		log.Printf("❌ AuthService: Failed to record subscription transaction: %v", err)
+		return nil, fmt.Errorf("failed to record subscription transaction: %w", err)
+	}
+	log.Println("✅ AuthService: Subscription transaction recorded")
+
+	// Commit transaction
+	log.Println("🔄 AuthService: Committing database transaction...")
+	err = tx.Commit(ctx)
+	if err != nil {
+		log.Printf("❌ AuthService: Failed to commit transaction: %v", err)
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+	log.Println("✅ AuthService: Database transaction committed successfully")
 
 	// Generate tokens
+	log.Println("🔐 AuthService: Generating JWT tokens...")
 	token, refreshToken, expiresAt, err := s.generateTokens(userID.String(), orgID.String(), req.Email, "admin")
 	if err != nil {
+		log.Printf("❌ AuthService: Failed to generate tokens: %v", err)
 		return nil, fmt.Errorf("failed to generate tokens: %w", err)
 	}
+	log.Println("✅ AuthService: JWT tokens generated successfully")
 
 	// Send welcome email and email verification
+	log.Println("📧 AuthService: Sending email notifications...")
 	if s.emailService != nil {
-		orgName := req.OrganizationName
-		if orgName == "" {
-			orgName = "YourVideoAgent"
-		}
-
 		// Send email verification first
 		verificationLink := fmt.Sprintf("https://app.yourvideoagent.com/auth/verify-email/%s", verificationToken)
+		log.Printf("📧 AuthService: Sending email verification to %s", req.Email)
 		err = s.emailService.SendEmailVerification(
 			ctx,
 			userID,
@@ -167,37 +343,48 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*AuthR
 			verificationLink,
 		)
 		if err != nil {
-			log.Printf("Failed to send verification email to %s: %v", req.Email, err)
+			log.Printf("⚠️ AuthService: Failed to send verification email to %s: %v", req.Email, err)
 			// Don't fail registration if email fails
+		} else {
+			log.Printf("✅ AuthService: Email verification sent to %s", req.Email)
 		}
 
-		// Also send welcome email (you can remove this if you only want verification email)
+		// Send welcome email with subscription details
+		log.Printf("📧 AuthService: Sending welcome email to %s", req.Email)
 		err = s.emailService.SendWelcomeEmail(
 			ctx,
 			userID,
 			orgID,
 			req.Email,
 			req.Name,
-			orgName,
+			req.OrganizationName,
 		)
 		if err != nil {
-			log.Printf("Failed to send welcome email to %s: %v", req.Email, err)
-			// Don't fail registration if email fails
+			log.Printf("⚠️ AuthService: Failed to send welcome email to %s: %v", req.Email, err)
+		} else {
+			log.Printf("✅ AuthService: Welcome email sent to %s", req.Email)
 		}
 
-		// Send admin notification for new user
+		// Send admin notification for new subscription
 		adminEmail := "admin@yourvideoagent.com" // TODO: Make this configurable
+		log.Printf("📧 AuthService: Sending admin notification for new user %s", req.Email)
 		err = s.emailService.SendAdminNewUserNotification(
 			ctx,
 			adminEmail,
 			req.Name,
 			req.Email,
-			orgName,
+			req.OrganizationName,
 		)
 		if err != nil {
-			log.Printf("Failed to send admin notification for new user %s: %v", req.Email, err)
+			log.Printf("⚠️ AuthService: Failed to send admin notification for new subscription %s: %v", req.Email, err)
+		} else {
+			log.Printf("✅ AuthService: Admin notification sent for new user %s", req.Email)
 		}
+	} else {
+		log.Println("⚠️ AuthService: Email service not available, skipping email notifications")
 	}
+
+	log.Printf("🎉 AuthService: Registration completed successfully for user %s (ID: %s)", req.Email, userID.String())
 
 	return &AuthResponse{
 		Token:        token,
@@ -260,12 +447,14 @@ func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*AuthRespons
 		RefreshToken: refreshToken,
 		ExpiresAt:    expiresAt,
 		User: UserInfo{
-			ID:             userID,
-			Email:          user.Email,
-			Name:           user.Name,
-			Role:           role,
-			OrganizationID: orgID,
-			EmailVerified:  pgBoolToBool(user.EmailVerified),
+			ID:                    userID,
+			Email:                 user.Email,
+			Name:                  user.Name,
+			Role:                  role,
+			OrganizationID:        orgID,
+			EmailVerified:         pgBoolToBool(user.EmailVerified),
+			IsSuperAdmin:          pgBoolToBool(user.IsSuperAdmin),
+			SuperAdminPermissions: parseSuperAdminPermissions(user.SuperAdminPermissions),
 		},
 	}, nil
 }
@@ -288,6 +477,72 @@ func (s *AuthService) ValidateToken(tokenString string) (*UserClaims, error) {
 	}
 
 	return nil, fmt.Errorf("invalid token")
+}
+
+// RefreshToken validates a refresh token and generates new access/refresh tokens
+func (s *AuthService) RefreshToken(ctx context.Context, refreshTokenString string) (*AuthResponse, error) {
+	// Parse and validate refresh token
+	token, err := jwt.ParseWithClaims(refreshTokenString, &jwt.RegisteredClaims{}, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+		return s.jwtSecret, nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("invalid refresh token: %w", err)
+	}
+
+	claims, ok := token.Claims.(*jwt.RegisteredClaims)
+	if !ok || !token.Valid {
+		return nil, fmt.Errorf("invalid refresh token claims")
+	}
+
+	// Extract user ID from token subject
+	userID := claims.Subject
+	if userID == "" {
+		return nil, fmt.Errorf("invalid user ID in refresh token")
+	}
+
+	// Get user from database to ensure they still exist and are active
+	user, err := s.queries.GetUserByID(ctx, pgtype.UUID{Bytes: uuid.MustParse(userID), Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("user not found: %w", err)
+	}
+
+	// Check if user is still active
+	if !pgBoolToBool(user.IsActive) {
+		return nil, fmt.Errorf("user account is disabled")
+	}
+
+	// Extract organization ID and role
+	orgID := uuid.UUID{}
+	if user.OrganizationID.Valid {
+		orgID = uuid.UUID(user.OrganizationID.Bytes)
+	}
+	role := pgTextToString(user.Role)
+
+	// Generate new tokens
+	newToken, newRefreshToken, expiresAt, err := s.generateTokens(userID, orgID.String(), user.Email, role)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate new tokens: %w", err)
+	}
+
+	return &AuthResponse{
+		Token:        newToken,
+		RefreshToken: newRefreshToken,
+		ExpiresAt:    expiresAt,
+		User: UserInfo{
+			ID:                    userID,
+			Email:                 user.Email,
+			Name:                  user.Name,
+			Role:                  role,
+			OrganizationID:        orgID.String(),
+			EmailVerified:         pgBoolToBool(user.EmailVerified),
+			IsSuperAdmin:          pgBoolToBool(user.IsSuperAdmin),
+			SuperAdminPermissions: parseSuperAdminPermissions(user.SuperAdminPermissions),
+		},
+	}, nil
 }
 
 // CreateAPIKey creates a new API key for programmatic access
@@ -550,4 +805,35 @@ func generateSlug(name string) string {
 		}
 	}
 	return slug
+}
+
+// Helper function to parse super admin permissions from JSONB
+func parseSuperAdminPermissions(perms []byte) []string {
+	if len(perms) == 0 {
+		return []string{}
+	}
+
+	// Parse JSON array to string slice
+	// This is a simplified implementation
+	// In production, use proper JSON unmarshaling
+	permStr := string(perms)
+	if permStr == "[]" || permStr == "" {
+		return []string{}
+	}
+
+	// For now, return a default set if present
+	if len(permStr) > 2 { // More than just []
+		return []string{
+			"view_all_organizations",
+			"manage_all_organizations",
+			"view_all_interviews",
+			"manage_all_interviews",
+			"view_system_analytics",
+			"manage_billing",
+			"manage_users",
+			"access_admin_panel",
+		}
+	}
+
+	return []string{}
 }

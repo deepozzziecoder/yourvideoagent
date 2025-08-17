@@ -1,8 +1,38 @@
+export interface BotPersona {
+  style: string;
+  tone: string;
+}
+
+export interface InsightThresholds {
+  communication: number;
+  content: number;
+  engagement: number;
+  opportunity: number;
+  red_flag: number;
+}
+
+export interface AlertTrigger {
+  insight_type: string;
+  severity: string;
+  min_confidence: number;
+  notify_users: boolean;
+  auto_interrupt: boolean;
+  suggest_actions: boolean;
+}
+
 export interface BotConfiguration {
   id?: string;
   bot_email: string;
   bot_name: string;
   bot_display_name: string;
+  bot_purpose?: string;
+  bot_description?: string;
+  bot_instructions?: string;
+  bot_persona?: BotPersona;
+  bot_alias?: string;
+  shared_email_address?: string;
+  shared_email_account_id?: string;
+  use_shared_email?: boolean;
   email_provider: 'gmail' | 'outlook' | 'imap' | 'exchange';
   email_username: string;
   email_password: string;
@@ -16,12 +46,25 @@ export interface BotConfiguration {
   email_check_interval_minutes: number;
   meeting_url_patterns: string[];
   subject_keywords: string[];
+  ai_model?: string;
+  ai_temperature?: number;
+  ai_max_tokens?: number;
+  ai_system_prompt?: string;
+  meeting_goals?: string[];
   is_active?: boolean;
+  is_default?: boolean;
+  max_concurrent_meetings?: number;
   status?: string;
   connection_test_passed?: boolean;
   last_email_check_at?: string;
   created_at?: string;
   updated_at?: string;
+  enable_real_time_insights?: boolean;
+  insight_frequency_seconds?: number;
+  insight_thresholds?: InsightThresholds;
+  real_time_insight_types?: string[];
+  alert_triggers?: AlertTrigger[];
+  auto_suggest_actions?: boolean;
 }
 
 export interface EmailStats {
@@ -52,31 +95,64 @@ export interface ConnectionTestResult {
 export class BotConfigurationService {
   private baseUrl = '/api/organizations/bot-config';
 
-  private getAuthHeaders() {
-    const token = localStorage.getItem('token');
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+  private getAuthHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
     };
+
+    try {
+      const authTokens = localStorage.getItem('auth_tokens');
+      if (authTokens && authTokens !== 'null' && authTokens !== 'undefined') {
+        const tokens = JSON.parse(authTokens);
+        if (tokens.accessToken) {
+          headers['Authorization'] = `Bearer ${tokens.accessToken}`;
+        }
+      }
+    } catch (error) {
+      console.error('Error parsing auth tokens:', error);
+    }
+    
+    return headers;
   }
 
   async getBotConfiguration(): Promise<BotConfiguration | null> {
+    try {
+      const configurations = await this.getBotConfigurations();
+      
+      // Return the first configuration for backward compatibility
+      return configurations.length > 0 ? configurations[0] : null;
+    } catch (error) {
+      console.error('Error fetching bot configuration:', error);
+      throw error;
+    }
+  }
+
+  async getBotConfigurations(): Promise<BotConfiguration[]> {
     try {
       const response = await fetch(this.baseUrl, {
         headers: this.getAuthHeaders()
       });
 
       if (response.status === 404) {
-        return null; // No configuration exists
+        return []; // No configurations exist
       }
 
       if (!response.ok) {
-        throw new Error(`Failed to fetch bot configuration: ${response.statusText}`);
+        throw new Error(`Failed to fetch bot configurations: ${response.statusText}`);
       }
 
-      return await response.json();
+      const result = await response.json();
+      
+      // Handle both array and single object responses for backward compatibility
+      if (Array.isArray(result)) {
+        return result;
+      } else if (result && typeof result === 'object') {
+        return [result];
+      } else {
+        return [];
+      }
     } catch (error) {
-      console.error('Error fetching bot configuration:', error);
+      console.error('Error fetching bot configurations:', error);
       throw error;
     }
   }

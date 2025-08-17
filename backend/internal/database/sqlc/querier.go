@@ -11,6 +11,9 @@ import (
 )
 
 type Querier interface {
+	CheckBotEmailExists(ctx context.Context, botEmail string) (int64, error)
+	CheckEmailAlreadyProcessed(ctx context.Context, arg CheckEmailAlreadyProcessedParams) (pgtype.UUID, error)
+	CheckSharedEmailExists(ctx context.Context, arg CheckSharedEmailExistsParams) (int64, error)
 	CleanupExpiredSessions(ctx context.Context) error
 	CountAPIKeysByUser(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountOrganizations(ctx context.Context) (int64, error)
@@ -21,12 +24,22 @@ type Querier interface {
 	CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (ApiKey, error)
 	// Auth Audit Log queries
 	CreateAuthAuditLog(ctx context.Context, arg CreateAuthAuditLogParams) (AuthAuditLog, error)
+	CreateBotConfiguration(ctx context.Context, arg CreateBotConfigurationParams) (BotConfiguration, error)
+	// Bot health checks
+	CreateBotHealthCheck(ctx context.Context, arg CreateBotHealthCheckParams) (BotHealthCheck, error)
+	CreateBotTemplate(ctx context.Context, arg CreateBotTemplateParams) (BotTemplate, error)
+	// Bot alias management queries for shared email system
+	CreateBotWithAlias(ctx context.Context, arg CreateBotWithAliasParams) (BotConfiguration, error)
+	// Email monitoring logs queries
+	CreateEmailMonitoringLog(ctx context.Context, arg CreateEmailMonitoringLogParams) (EmailMonitoringLog, error)
 	// Interview Sessions queries
 	CreateInterviewSession(ctx context.Context, arg CreateInterviewSessionParams) (InterviewSession, error)
 	// Interview Transcripts queries
 	CreateInterviewTranscript(ctx context.Context, arg CreateInterviewTranscriptParams) (InterviewTranscript, error)
 	// Organizations queries
 	CreateOrganization(ctx context.Context, arg CreateOrganizationParams) (Organization, error)
+	// Shared email accounts management queries
+	CreateSharedEmailAccount(ctx context.Context, arg CreateSharedEmailAccountParams) (SharedEmailAccount, error)
 	// Users queries
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	// User Sessions queries
@@ -36,17 +49,33 @@ type Querier interface {
 	DeactivateUserSession(ctx context.Context, id pgtype.UUID) (UserSession, error)
 	DeleteAIInsight(ctx context.Context, id string) error
 	DeleteAPIKey(ctx context.Context, id pgtype.UUID) error
+	DeleteBotConfiguration(ctx context.Context, id pgtype.UUID) error
+	DeleteBotTemplate(ctx context.Context, id pgtype.UUID) error
 	DeleteInterviewSession(ctx context.Context, id pgtype.UUID) error
 	DeleteOrganization(ctx context.Context, id pgtype.UUID) error
+	DeleteSharedEmailAccount(ctx context.Context, id pgtype.UUID) error
 	DeleteTranscript(ctx context.Context, id pgtype.UUID) error
 	DeleteUser(ctx context.Context, id pgtype.UUID) error
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (ApiKey, error)
 	GetAPIKeysByOrganization(ctx context.Context, arg GetAPIKeysByOrganizationParams) ([]ApiKey, error)
 	GetAPIKeysByUser(ctx context.Context, userID pgtype.UUID) ([]ApiKey, error)
+	GetActiveBotConfigurations(ctx context.Context) ([]BotConfiguration, error)
 	GetActiveInterviewSessions(ctx context.Context) ([]InterviewSession, error)
 	GetActiveOrganizations(ctx context.Context) ([]Organization, error)
 	GetAuthAuditLogByOrganization(ctx context.Context, arg GetAuthAuditLogByOrganizationParams) ([]AuthAuditLog, error)
 	GetAuthAuditLogByUser(ctx context.Context, arg GetAuthAuditLogByUserParams) ([]AuthAuditLog, error)
+	GetBotConfigByAlias(ctx context.Context, arg GetBotConfigByAliasParams) (BotConfiguration, error)
+	GetBotConfigByEmail(ctx context.Context, botEmail string) (BotConfiguration, error)
+	GetBotConfigByID(ctx context.Context, id pgtype.UUID) (BotConfiguration, error)
+	GetBotConfigByOrgID(ctx context.Context, organizationID pgtype.UUID) (BotConfiguration, error)
+	GetBotConfigsByOrgID(ctx context.Context, organizationID pgtype.UUID) ([]BotConfiguration, error)
+	GetBotConfigsByOrgIDWithAliases(ctx context.Context, organizationID pgtype.UUID) ([]BotConfiguration, error)
+	GetBotTemplateByID(ctx context.Context, id pgtype.UUID) (BotTemplate, error)
+	GetBotTemplates(ctx context.Context) ([]BotTemplate, error)
+	GetBotsUsingSharedEmail(ctx context.Context, id pgtype.UUID) ([]GetBotsUsingSharedEmailRow, error)
+	GetEmailLogsByBotID(ctx context.Context, arg GetEmailLogsByBotIDParams) ([]EmailMonitoringLog, error)
+	GetEmailLogsCount(ctx context.Context, botConfigurationID pgtype.UUID) (int64, error)
+	GetEmailStatsByBotID(ctx context.Context, arg GetEmailStatsByBotIDParams) (GetEmailStatsByBotIDRow, error)
 	GetExpiredAPIKeys(ctx context.Context) ([]ApiKey, error)
 	GetFailedLoginAttempts(ctx context.Context, arg GetFailedLoginAttemptsParams) ([]AuthAuditLog, error)
 	GetFinalTranscriptsBySession(ctx context.Context, interviewSessionID pgtype.UUID) ([]InterviewTranscript, error)
@@ -57,11 +86,15 @@ type Querier interface {
 	GetInterviewSessionByInterviewID(ctx context.Context, interviewID string) (InterviewSession, error)
 	GetInterviewSessionsByOrganization(ctx context.Context, arg GetInterviewSessionsByOrganizationParams) ([]InterviewSession, error)
 	GetInterviewSessionsByUser(ctx context.Context, arg GetInterviewSessionsByUserParams) ([]InterviewSession, error)
+	GetLatestHealthCheck(ctx context.Context, arg GetLatestHealthCheckParams) (BotHealthCheck, error)
 	GetLatestTranscripts(ctx context.Context, arg GetLatestTranscriptsParams) ([]InterviewTranscript, error)
 	GetOrganizationByDomain(ctx context.Context, domainInput string) (Organization, error)
 	GetOrganizationByID(ctx context.Context, id pgtype.UUID) (Organization, error)
 	GetOrganizationBySlug(ctx context.Context, slug string) (Organization, error)
 	GetSessionInsights(ctx context.Context, sessionID string) ([]AiInsight, error)
+	GetSharedEmailAccountByID(ctx context.Context, id pgtype.UUID) (SharedEmailAccount, error)
+	GetSharedEmailAccountsByOrgID(ctx context.Context, organizationID pgtype.UUID) ([]SharedEmailAccount, error)
+	GetSharedEmailBots(ctx context.Context, organizationID pgtype.UUID) ([]BotConfiguration, error)
 	GetTranscriptStatsBySession(ctx context.Context, interviewSessionID pgtype.UUID) (GetTranscriptStatsBySessionRow, error)
 	GetTranscriptsBySession(ctx context.Context, interviewSessionID pgtype.UUID) ([]InterviewTranscript, error)
 	GetTranscriptsBySpeaker(ctx context.Context, arg GetTranscriptsBySpeakerParams) ([]InterviewTranscript, error)
@@ -78,10 +111,18 @@ type Querier interface {
 	UpdateAIInsight(ctx context.Context, arg UpdateAIInsightParams) (AiInsight, error)
 	UpdateAPIKey(ctx context.Context, arg UpdateAPIKeyParams) (ApiKey, error)
 	UpdateAPIKeyUsage(ctx context.Context, id pgtype.UUID) (ApiKey, error)
+	UpdateBotAlias(ctx context.Context, arg UpdateBotAliasParams) (BotConfiguration, error)
+	UpdateBotConfiguration(ctx context.Context, arg UpdateBotConfigurationParams) (BotConfiguration, error)
+	UpdateBotConnectionStatus(ctx context.Context, arg UpdateBotConnectionStatusParams) error
+	UpdateBotLastEmailCheck(ctx context.Context, arg UpdateBotLastEmailCheckParams) error
+	UpdateBotStatus(ctx context.Context, arg UpdateBotStatusParams) error
+	UpdateBotTemplate(ctx context.Context, arg UpdateBotTemplateParams) (BotTemplate, error)
 	UpdateInterviewSession(ctx context.Context, arg UpdateInterviewSessionParams) (InterviewSession, error)
 	UpdateInterviewSessionStatus(ctx context.Context, arg UpdateInterviewSessionStatusParams) (InterviewSession, error)
 	UpdateOrganization(ctx context.Context, arg UpdateOrganizationParams) (Organization, error)
 	UpdateRecallBotInfo(ctx context.Context, arg UpdateRecallBotInfoParams) (InterviewSession, error)
+	UpdateSharedEmailAccount(ctx context.Context, arg UpdateSharedEmailAccountParams) (SharedEmailAccount, error)
+	UpdateSharedEmailConnectionStatus(ctx context.Context, arg UpdateSharedEmailConnectionStatusParams) error
 	UpdateTranscript(ctx context.Context, arg UpdateTranscriptParams) (InterviewTranscript, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
 	UpdateUserLastLogin(ctx context.Context, id pgtype.UUID) (User, error)

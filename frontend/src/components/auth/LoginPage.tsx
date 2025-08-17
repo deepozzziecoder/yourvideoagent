@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBranding } from '../../contexts/BrandingContext';
 
@@ -7,8 +8,9 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
-  const { login, register, isLoading } = useAuth();
+  const { login, isLoading } = useAuth();
   const { branding } = useBranding();
+  const navigate = useNavigate();
   const [isRegisterMode, setIsRegisterMode] = useState(false);
   const [formData, setFormData] = useState({
     email: '',
@@ -59,7 +61,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
 
     try {
       if (isRegisterMode) {
-        await register(formData.email, formData.password, formData.fullName);
+        // Redirect to the full registration flow
+        navigate('/signup');
+        return;
       } else {
         await login(formData.email, formData.password);
       }

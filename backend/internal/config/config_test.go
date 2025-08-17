@@ -11,15 +11,15 @@ import (
 func TestConfigLoad(t *testing.T) {
 	// Set required environment variables for test
 	os.Setenv("DATABASE_URL", "postgres://test@localhost/test")
-	os.Setenv("RECALL_AI_API_KEY", "test-recall-key")
-	os.Setenv("RECALL_AI_WEBHOOK_URL", "http://localhost:8080/webhook")
+	os.Setenv("RECALL_API_KEY", "test-recall-key")
+	os.Setenv("RECALL_WEBHOOK_URL", "http://localhost:8080/webhook")
 	os.Setenv("GEMINI_API_KEY", "test-gemini-key")
 	os.Setenv("ENVIRONMENT", "test")
 	defer func() {
 		// Clean up
 		os.Unsetenv("DATABASE_URL")
-		os.Unsetenv("RECALL_AI_API_KEY")
-		os.Unsetenv("RECALL_AI_WEBHOOK_URL")
+		os.Unsetenv("RECALL_API_KEY")
+		os.Unsetenv("RECALL_WEBHOOK_URL")
 		os.Unsetenv("GEMINI_API_KEY")
 		os.Unsetenv("ENVIRONMENT")
 	}()
@@ -65,20 +65,20 @@ func TestConfigValidation(t *testing.T) {
 
 		_, err := Load()
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "RECALL_AI_API_KEY")
+		assert.Contains(t, err.Error(), "RECALL_API_KEY")
 	})
 }
 
 func TestConfigDefaults(t *testing.T) {
 	// Set only required vars
 	os.Setenv("DATABASE_URL", "postgres://test@localhost/test")
-	os.Setenv("RECALL_AI_API_KEY", "test-key")
-	os.Setenv("RECALL_AI_WEBHOOK_URL", "http://localhost:8080/webhook")
+	os.Setenv("RECALL_API_KEY", "test-key")
+	os.Setenv("RECALL_WEBHOOK_URL", "http://localhost:8080/webhook")
 	os.Setenv("GEMINI_API_KEY", "test-gemini")
 	defer func() {
 		os.Unsetenv("DATABASE_URL")
-		os.Unsetenv("RECALL_AI_API_KEY")
-		os.Unsetenv("RECALL_AI_WEBHOOK_URL")
+		os.Unsetenv("RECALL_API_KEY")
+		os.Unsetenv("RECALL_WEBHOOK_URL")
 		os.Unsetenv("GEMINI_API_KEY")
 	}()
 

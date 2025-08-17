@@ -31,7 +31,7 @@ INSERT INTO users (
     password_reset_expires, preferences, is_active, last_login_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
-) RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at
+) RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at, is_super_admin, super_admin_permissions
 `
 
 type CreateUserParams struct {
@@ -84,6 +84,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }
@@ -99,7 +101,11 @@ func (q *Queries) DeleteUser(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at FROM users
+SELECT id, organization_id, email, password_hash, name, role, email_verified, 
+       email_verification_token, password_reset_token, password_reset_expires, 
+       preferences, is_active, last_login_at, created_at, updated_at,
+       is_super_admin, super_admin_permissions
+FROM users
 WHERE email = $1
 `
 
@@ -122,12 +128,18 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at FROM users
+SELECT id, organization_id, email, password_hash, name, role, email_verified, 
+       email_verification_token, password_reset_token, password_reset_expires, 
+       preferences, is_active, last_login_at, created_at, updated_at,
+       is_super_admin, super_admin_permissions
+FROM users
 WHERE id = $1
 `
 
@@ -150,13 +162,15 @@ func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error)
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }
 
 const getUserWithOrganization = `-- name: GetUserWithOrganization :one
 SELECT 
-    u.id, u.organization_id, u.email, u.password_hash, u.name, u.role, u.email_verified, u.email_verification_token, u.password_reset_token, u.password_reset_expires, u.preferences, u.is_active, u.last_login_at, u.created_at, u.updated_at,
+    u.id, u.organization_id, u.email, u.password_hash, u.name, u.role, u.email_verified, u.email_verification_token, u.password_reset_token, u.password_reset_expires, u.preferences, u.is_active, u.last_login_at, u.created_at, u.updated_at, u.is_super_admin, u.super_admin_permissions,
     o.id as org_id,
     o.name as org_name,
     o.slug as org_slug,
@@ -185,6 +199,8 @@ type GetUserWithOrganizationRow struct {
 	LastLoginAt            pgtype.Timestamptz `db:"last_login_at" json:"last_login_at"`
 	CreatedAt              pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	IsSuperAdmin           pgtype.Bool        `db:"is_super_admin" json:"is_super_admin"`
+	SuperAdminPermissions  []byte             `db:"super_admin_permissions" json:"super_admin_permissions"`
 	OrgID                  pgtype.UUID        `db:"org_id" json:"org_id"`
 	OrgName                string             `db:"org_name" json:"org_name"`
 	OrgSlug                string             `db:"org_slug" json:"org_slug"`
@@ -213,6 +229,8 @@ func (q *Queries) GetUserWithOrganization(ctx context.Context, id pgtype.UUID) (
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 		&i.OrgID,
 		&i.OrgName,
 		&i.OrgSlug,
@@ -225,7 +243,7 @@ func (q *Queries) GetUserWithOrganization(ctx context.Context, id pgtype.UUID) (
 }
 
 const getUsersByOrganization = `-- name: GetUsersByOrganization :many
-SELECT id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at FROM users
+SELECT id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at, is_super_admin, super_admin_permissions FROM users
 WHERE organization_id = $1 AND is_active = TRUE
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3
@@ -262,6 +280,8 @@ func (q *Queries) GetUsersByOrganization(ctx context.Context, arg GetUsersByOrga
 			&i.LastLoginAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.IsSuperAdmin,
+			&i.SuperAdminPermissions,
 		); err != nil {
 			return nil, err
 		}
@@ -280,7 +300,7 @@ UPDATE users SET
     password_reset_expires = NULL,
     updated_at = CURRENT_TIMESTAMP
 WHERE password_reset_token = $1 AND password_reset_expires > CURRENT_TIMESTAMP
-RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at
+RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at, is_super_admin, super_admin_permissions
 `
 
 type ResetPasswordParams struct {
@@ -307,6 +327,8 @@ func (q *Queries) ResetPassword(ctx context.Context, arg ResetPasswordParams) (U
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }
@@ -317,7 +339,7 @@ UPDATE users SET
     password_reset_expires = $3,
     updated_at = CURRENT_TIMESTAMP
 WHERE email = $1
-RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at
+RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at, is_super_admin, super_admin_permissions
 `
 
 type SetPasswordResetTokenParams struct {
@@ -345,6 +367,8 @@ func (q *Queries) SetPasswordResetToken(ctx context.Context, arg SetPasswordRese
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }
@@ -365,7 +389,7 @@ UPDATE users SET
     last_login_at = $13,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at
+RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at, is_super_admin, super_admin_permissions
 `
 
 type UpdateUserParams struct {
@@ -417,6 +441,8 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }
@@ -426,7 +452,7 @@ UPDATE users SET
     last_login_at = CURRENT_TIMESTAMP,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at
+RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at, is_super_admin, super_admin_permissions
 `
 
 func (q *Queries) UpdateUserLastLogin(ctx context.Context, id pgtype.UUID) (User, error) {
@@ -448,6 +474,8 @@ func (q *Queries) UpdateUserLastLogin(ctx context.Context, id pgtype.UUID) (User
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }
@@ -457,7 +485,7 @@ UPDATE users SET
     password_hash = $2,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at
+RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at, is_super_admin, super_admin_permissions
 `
 
 type UpdateUserPasswordParams struct {
@@ -484,6 +512,8 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }
@@ -494,7 +524,7 @@ UPDATE users SET
     email_verification_token = NULL,
     updated_at = CURRENT_TIMESTAMP
 WHERE email_verification_token = $1
-RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at
+RETURNING id, organization_id, email, password_hash, name, role, email_verified, email_verification_token, password_reset_token, password_reset_expires, preferences, is_active, last_login_at, created_at, updated_at, is_super_admin, super_admin_permissions
 `
 
 func (q *Queries) VerifyUserEmail(ctx context.Context, emailVerificationToken pgtype.Text) (User, error) {
@@ -516,6 +546,8 @@ func (q *Queries) VerifyUserEmail(ctx context.Context, emailVerificationToken pg
 		&i.LastLoginAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsSuperAdmin,
+		&i.SuperAdminPermissions,
 	)
 	return i, err
 }

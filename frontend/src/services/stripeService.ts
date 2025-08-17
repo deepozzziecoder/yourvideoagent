@@ -46,6 +46,26 @@ class StripeService {
     // Stripe initialization handled by stripePromise
   }
 
+  private getAuthHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+
+    try {
+      const authTokens = localStorage.getItem('auth_tokens');
+      if (authTokens && authTokens !== 'null' && authTokens !== 'undefined') {
+        const tokens = JSON.parse(authTokens);
+        if (tokens.accessToken) {
+          headers['Authorization'] = `Bearer ${tokens.accessToken}`;
+        }
+      }
+    } catch (error) {
+      console.error('Error parsing auth tokens:', error);
+    }
+    
+    return headers;
+  }
+
   /**
    * Get subscription plans
    */
@@ -67,10 +87,7 @@ class StripeService {
     try {
       const response = await fetch('/api/stripe/checkout-session', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        headers: this.getAuthHeaders(),
         body: JSON.stringify({
           priceId: priceId,
           successUrl: successUrl,
@@ -92,9 +109,8 @@ class StripeService {
   async getCurrentSubscription(): Promise<Subscription | null> {
     try {
       const response = await fetch('/api/stripe/subscription', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        method: 'GET',
+        headers: this.getAuthHeaders(),
       });
       
       if (response.status === 404) {
@@ -116,10 +132,7 @@ class StripeService {
     try {
       const response = await fetch(`/api/stripe/subscription/${subscriptionId}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        headers: this.getAuthHeaders(),
         body: JSON.stringify({
           priceId: newPriceId,
         }),
@@ -140,9 +153,7 @@ class StripeService {
     try {
       const response = await fetch(`/api/stripe/subscription/${subscriptionId}/cancel`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        headers: this.getAuthHeaders(),
       });
       
       const subscription = await response.json();
@@ -159,9 +170,7 @@ class StripeService {
   async getBillingHistory(): Promise<Invoice[]> {
     try {
       const response = await fetch('/api/stripe/billing-history', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        headers: this.getAuthHeaders(),
       });
       
       const invoices = await response.json();
@@ -178,9 +187,7 @@ class StripeService {
   async getPaymentMethods(): Promise<PaymentMethod[]> {
     try {
       const response = await fetch('/api/stripe/payment-methods', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        headers: this.getAuthHeaders(),
       });
       
       const methods = await response.json();
@@ -198,9 +205,7 @@ class StripeService {
     try {
       await fetch(`/api/stripe/payment-methods/${paymentMethodId}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        headers: this.getAuthHeaders(),
       });
     } catch (error) {
       console.error('Failed to remove payment method:', error);
@@ -215,9 +220,7 @@ class StripeService {
     try {
       const response = await fetch('/api/stripe/customer-portal', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
+        headers: this.getAuthHeaders(),
       });
       
       const data = await response.json();

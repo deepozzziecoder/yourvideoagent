@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { screen, waitFor, fireEvent } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '../../test/test-utils'
-import BotConfigurationPage from '../BotConfigurationPage'
+import BotsPage from '../BotsPage'
 import { BotConfigurationService } from '../../services/botConfigurationService'
 
 // Mock the service
@@ -10,7 +10,7 @@ vi.mock('../../services/botConfigurationService')
 
 const mockBotConfigurationService = vi.mocked(BotConfigurationService)
 
-describe('BotConfigurationPage', () => {
+describe('BotsPage', () => {
   let mockService: any
 
   beforeEach(() => {
@@ -56,7 +56,7 @@ describe('BotConfigurationPage', () => {
     it('should render save configuration|update configuration form when no existing config', async () => {
       mockService.getBotConfiguration.mockRejectedValue(new Error('Not found'))
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('heading', { name: /bot email save configuration|update configuration/i })).toBeInTheDocument()
@@ -86,7 +86,7 @@ describe('BotConfigurationPage', () => {
 
       mockService.getBotConfiguration.mockResolvedValue(mockConfig)
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByDisplayValue('bot@example.com')).toBeInTheDocument()
@@ -99,7 +99,7 @@ describe('BotConfigurationPage', () => {
     it('should show loading state initially', () => {
       mockService.getBotConfiguration.mockImplementation(() => new Promise(() => {})) // Never resolves
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       expect(screen.getByText(/loading/i)).toBeInTheDocument()
     })
@@ -112,7 +112,7 @@ describe('BotConfigurationPage', () => {
 
     it('should update provider-specific fields when provider changes', async () => {
       const user = userEvent.setup()
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByLabelText(/email provider/i)).toBeInTheDocument()
@@ -126,7 +126,7 @@ describe('BotConfigurationPage', () => {
 
     it('should validate required fields', async () => {
       const user = userEvent.setup()
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /save configuration|update configuration/i })).toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('BotConfigurationPage', () => {
 
     it('should validate email format', async () => {
       const user = userEvent.setup()
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByLabelText(/bot email address/i)).toBeInTheDocument()
@@ -167,7 +167,7 @@ describe('BotConfigurationPage', () => {
         bot_name: 'Test Bot'
       })
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByLabelText(/bot email address/i)).toBeInTheDocument()
@@ -211,7 +211,7 @@ describe('BotConfigurationPage', () => {
         message: 'Connection successful'
       })
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /test connection/i })).toBeInTheDocument()
@@ -241,7 +241,7 @@ describe('BotConfigurationPage', () => {
         message: 'Invalid credentials'
       })
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /test connection/i })).toBeInTheDocument()
@@ -268,7 +268,7 @@ describe('BotConfigurationPage', () => {
 
     it('should switch between tabs', async () => {
       const user = userEvent.setup()
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('tab', { name: /monitoring/i })).toBeInTheDocument()
@@ -291,7 +291,7 @@ describe('BotConfigurationPage', () => {
         success_rate: 60
       })
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('tab', { name: /monitoring/i })).toBeInTheDocument()
@@ -322,7 +322,7 @@ describe('BotConfigurationPage', () => {
         limit: 10
       })
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('tab', { name: /monitoring/i })).toBeInTheDocument()
@@ -351,7 +351,7 @@ describe('BotConfigurationPage', () => {
 
     it('should add new meeting URL pattern', async () => {
       const user = userEvent.setup()
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('tab', { name: /patterns/i })).toBeInTheDocument()
@@ -375,7 +375,7 @@ describe('BotConfigurationPage', () => {
 
     it('should remove meeting URL pattern', async () => {
       const user = userEvent.setup()
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByRole('tab', { name: /patterns/i })).toBeInTheDocument()
@@ -399,7 +399,7 @@ describe('BotConfigurationPage', () => {
     it('should display error when save configuration|update configuration load fails', async () => {
       mockService.getBotConfiguration.mockRejectedValue(new Error('Server error'))
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByText(/failed to load save configuration|update configuration/i)).toBeInTheDocument()
@@ -411,7 +411,7 @@ describe('BotConfigurationPage', () => {
       mockService.getBotConfiguration.mockRejectedValue(new Error('Not found'))
       mockService.createBotConfiguration.mockRejectedValue(new Error('Save failed'))
 
-      render(<BotConfigurationPage />)
+      render(<BotsPage />)
 
       await waitFor(() => {
         expect(screen.getByLabelText(/bot email address/i)).toBeInTheDocument()

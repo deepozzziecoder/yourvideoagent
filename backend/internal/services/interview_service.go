@@ -13,9 +13,10 @@ import (
 )
 
 type InterviewService struct {
-	db        *db.Queries
-	recallSvc *RecallService
-	config    *config.Config
+	db             *db.Queries
+	recallSvc      *RecallService
+	billingService *BillingService
+	config         *config.Config
 }
 
 type CreateInterviewRequest struct {
@@ -41,11 +42,12 @@ type InterviewSession struct {
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
 }
 
-func NewInterviewService(database *db.Queries, recallSvc *RecallService, cfg *config.Config) *InterviewService {
+func NewInterviewService(database *db.Queries, recallSvc *RecallService, billingService *BillingService, cfg *config.Config) *InterviewService {
 	return &InterviewService{
-		db:        database,
-		recallSvc: recallSvc,
-		config:    cfg,
+		db:             database,
+		recallSvc:      recallSvc,
+		billingService: billingService,
+		config:         cfg,
 	}
 }
 
@@ -132,7 +134,22 @@ func (s *InterviewService) StartInterview(ctx context.Context, sessionID uuid.UU
 		return nil, fmt.Errorf("interview is already active")
 	}
 
+	// Check credits before starting the interview
+	orgID, err := uuid.FromBytes(session.OrganizationID.Bytes[:])
+	if err != nil {
+		return nil, fmt.Errorf("invalid organization ID: %w", err)
+	}
+
+	if s.billingService != nil {
+		err = s.billingService.CheckCreditsBeforeBotInvitation(ctx, orgID)
+		if err != nil {
+			return nil, err // Return the error message about insufficient credits
+		}
+	}
+
 	log.Printf("[Interview] Starting interview: %s", session.InterviewID)
+	log.Printf("[Interview] Meeting URL: %s", session.MeetingUrl)
+	log.Printf("[Interview] Language Code: %s", session.LanguageCode.String)
 
 	// Create Recall.ai bot
 	botOptions := GetDefaultBotOptions()
@@ -140,9 +157,22 @@ func (s *InterviewService) StartInterview(ctx context.Context, sessionID uuid.UU
 		botOptions.LanguageCode = session.LanguageCode.String
 	}
 
+	log.Printf("[Interview] Calling Recall.ai CreateBot with options: %+v", botOptions)
 	bot, err := s.recallSvc.CreateBot(ctx, session.MeetingUrl, session.InterviewID, botOptions)
 	if err != nil {
+		log.Printf("[Interview] ERROR: Failed to create recall bot: %v", err)
 		return nil, fmt.Errorf("failed to create recall bot: %w", err)
+	}
+
+	log.Printf("[Interview] Recall.ai bot created successfully: ID=%s, Status=%s", bot.ID, bot.Status)
+
+	// Bot created successfully - now deduct the credit
+	if s.billingService != nil {
+		err = s.billingService.DeductCreditForBotInvitation(ctx, orgID, sessionID, session.MeetingUrl)
+		if err != nil {
+			log.Printf("Failed to deduct credit after bot creation: %v", err)
+			// We could consider this a warning rather than a failure since the bot is already created
+		}
 	}
 
 	// Update session with bot information
@@ -215,13 +245,20 @@ func (s *InterviewService) StopInterview(ctx context.Context, sessionID uuid.UUI
 	}
 
 	log.Printf("[Interview] Stopping interview: %s", session.InterviewID)
+	log.Printf("[Interview] Current session status: %s", session.Status.String)
+	log.Printf("[Interview] Bot ID: %s, Bot Status: %s", session.RecallBotID.String, session.RecallBotStatus.String)
 
 	// Stop Recall.ai bot if it exists
 	if session.RecallBotID.Valid {
+		log.Printf("[Interview] Attempting to stop Recall.ai bot: %s", session.RecallBotID.String)
 		if err := s.recallSvc.StopBot(ctx, session.RecallBotID.String); err != nil {
 			log.Printf("[Interview] Warning: Failed to stop recall bot %s: %v", session.RecallBotID.String, err)
 			// Don't fail the entire operation if bot stopping fails
+		} else {
+			log.Printf("[Interview] Successfully stopped Recall.ai bot: %s", session.RecallBotID.String)
 		}
+	} else {
+		log.Printf("[Interview] No bot ID found, skipping bot stop")
 	}
 
 	// Update session status to completed
@@ -256,13 +293,16 @@ func (s *InterviewService) GetInterviewStatus(ctx context.Context, sessionID uui
 	// If we have a bot ID, get current bot status from Recall.ai
 	var botStatus string = session.RecallBotStatus.String
 	if session.RecallBotID.Valid {
+		log.Printf("[Interview] Checking bot status for bot ID: %s", session.RecallBotID.String)
 		bot, err := s.recallSvc.GetBot(ctx, session.RecallBotID.String)
 		if err != nil {
-			log.Printf("[Interview] Warning: Failed to get bot status: %v", err)
+			log.Printf("[Interview] Warning: Failed to get bot status for bot %s: %v", session.RecallBotID.String, err)
 		} else {
+			log.Printf("[Interview] Retrieved bot status: %s (was: %s)", bot.Status, session.RecallBotStatus.String)
 			botStatus = bot.Status
 			// Update bot status in database if changed
 			if botStatus != session.RecallBotStatus.String {
+				log.Printf("[Interview] Bot status changed from %s to %s, updating database", session.RecallBotStatus.String, botStatus)
 				var newBotStatus pgtype.Text
 				newBotStatus.String = botStatus
 				newBotStatus.Valid = true
@@ -279,10 +319,16 @@ func (s *InterviewService) GetInterviewStatus(ctx context.Context, sessionID uui
 					RecallBotJoinTime: joinTime,
 				})
 				if err != nil {
-					log.Printf("[Interview] Warning: Failed to update bot status: %v", err)
+					log.Printf("[Interview] Warning: Failed to update bot status in database: %v", err)
+				} else {
+					log.Printf("[Interview] Successfully updated bot status in database")
 				}
+			} else {
+				log.Printf("[Interview] Bot status unchanged: %s", botStatus)
 			}
 		}
+	} else {
+		log.Printf("[Interview] No bot ID found for session %s", session.InterviewID)
 	}
 
 	result := &InterviewSession{

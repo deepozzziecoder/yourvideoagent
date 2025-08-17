@@ -142,6 +142,35 @@ class ApiService {
     return this.request(`/bot/status/${sessionId}`);
   }
 
+  // Bot Configurations
+  async getBotConfigurations() {
+    return this.request(`/bot-configurations`);
+  }
+
+  async getBotConfiguration(id: string) {
+    return this.request(`/bot-configurations/${id}`);
+  }
+
+  async createBotConfiguration(data: any) {
+    return this.request(`/bot-configurations`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateBotConfiguration(id: string, data: any) {
+    return this.request(`/bot-configurations/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteBotConfiguration(id: string) {
+    return this.request(`/bot-configurations/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
   // WebSocket Stats
   async getWebSocketStats(sessionId: string) {
     return this.request(`/ws/stats/${sessionId}`);

@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom'
+import { vi } from 'vitest'
 
 // Mock fetch for API calls
 global.fetch = vi.fn()
@@ -9,8 +10,10 @@ const localStorageMock = {
   setItem: vi.fn(),
   removeItem: vi.fn(),
   clear: vi.fn(),
+  length: 0,
+  key: vi.fn(),
 }
-global.localStorage = localStorageMock
+global.localStorage = localStorageMock as Storage
 
 // Mock sessionStorage
 const sessionStorageMock = {
@@ -18,5 +21,7 @@ const sessionStorageMock = {
   setItem: vi.fn(),
   removeItem: vi.fn(),
   clear: vi.fn(),
+  length: 0,
+  key: vi.fn(),
 }
-global.sessionStorage = sessionStorageMock
+global.sessionStorage = sessionStorageMock as Storage

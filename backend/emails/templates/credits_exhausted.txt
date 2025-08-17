@@ -1,0 +1,37 @@
+🚨 URGENT: Interview Credits Exhausted
+
+Dear {{.Name}},
+
+Your organization "{{.OrgName}}" has run out of interview credits and bot invitations are currently blocked.
+
+CURRENT CREDIT BALANCE: {{.Credits}} Credits
+
+Bot interviews cannot be started until you add more credits.
+
+To resume your interview sessions immediately, please take one of the following actions:
+
+📦 PURCHASE CREDIT PACKS:
+• Small Pack: 10 credits for $25
+• Medium Pack: 25 credits for $50  
+• Large Pack: 50 credits for $85
+• Bulk Pack: 100 credits for $150
+
+{{if eq .PlanType "starter"}}
+⬆️ UPGRADE YOUR PLAN:
+• Professional Plan: 50 monthly credits + unlimited bots for $199/month
+• Advanced AI insights and real-time analysis
+• Priority support and API access
+{{end}}
+
+🚀 ADD CREDITS NOW: {{.PurchaseLink}}
+
+NEED HELP?
+If you need assistance or have questions about your billing, please contact our support team at support@yourvideoagent.com
+
+Thank you for using YourVideoAgent. We're here to help you get back to conducting successful AI-powered interviews.
+
+Best regards,
+The YourVideoAgent Team
+
+© 2025 YourVideoAgent. All rights reserved.
+This is an automated notification. Please do not reply to this email.

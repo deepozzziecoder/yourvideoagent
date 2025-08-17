@@ -6,6 +6,8 @@ interface User {
   fullName: string;
   organizationId: string;
   role: string;
+  isSuperAdmin?: boolean;
+  superAdminPermissions?: string[];
 }
 
 export interface AuthTokens {
@@ -18,7 +20,7 @@ interface AuthContextType {
   user: User | null;
   tokens: AuthTokens | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, fullName: string, organizationId?: string) => Promise<void>;
+  register: (email: string, password: string, fullName: string, organizationName: string, organizationDomain: string, planSlug: string, paymentMethodId: string) => Promise<void>;
   logout: () => void;
   refreshToken: () => Promise<void>;
   isAuthenticated: boolean;
@@ -38,16 +40,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   // Load tokens from localStorage on mount
   useEffect(() => {
-    const storedTokens = localStorage.getItem('auth_tokens');
-    const storedUser = localStorage.getItem('auth_user');
-    
-    if (storedTokens && storedUser) {
-      try {
+    try {
+      const storedTokens = localStorage.getItem('auth_tokens');
+      const storedUser = localStorage.getItem('auth_user');
+      
+      // Check if values exist and are not the string "undefined"
+      if (storedTokens && storedUser && 
+          storedTokens !== 'undefined' && storedUser !== 'undefined' &&
+          storedTokens !== 'null' && storedUser !== 'null') {
+        
         const parsedTokens = JSON.parse(storedTokens);
         const parsedUser = JSON.parse(storedUser);
         
         // Check if token is expired
-        if (new Date(parsedTokens.expiresAt) > new Date()) {
+        if (parsedTokens.expiresAt && new Date(parsedTokens.expiresAt) > new Date()) {
           setTokens(parsedTokens);
           setUser(parsedUser);
         } else {
@@ -55,11 +61,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           localStorage.removeItem('auth_tokens');
           localStorage.removeItem('auth_user');
         }
-      } catch (error) {
-        console.error('Error parsing stored auth data:', error);
+      } else {
+        // Clean up any invalid stored data
         localStorage.removeItem('auth_tokens');
         localStorage.removeItem('auth_user');
       }
+    } catch (error) {
+      // Clear corrupted data
+      localStorage.removeItem('auth_tokens');
+      localStorage.removeItem('auth_user');
     }
     
     setIsLoading(false);
@@ -82,19 +92,34 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       const data = await response.json();
       
-      setUser(data.user);
-      setTokens(data.tokens);
+      // Transform the backend response to match our frontend interface
+      const user = {
+        ...data.user,
+        fullName: data.user.name, // Map 'name' to 'fullName'
+        organizationId: data.user.organization_id, // Map snake_case to camelCase
+        isSuperAdmin: data.user.is_super_admin,
+        superAdminPermissions: data.user.super_admin_permissions
+      };
+
+      const tokens = {
+        accessToken: data.token,
+        refreshToken: data.refresh_token,
+        expiresAt: data.expires_at
+      };
+      
+      setUser(user);
+      setTokens(tokens);
       
       // Store in localStorage
-      localStorage.setItem('auth_tokens', JSON.stringify(data.tokens));
-      localStorage.setItem('auth_user', JSON.stringify(data.user));
+      localStorage.setItem('auth_tokens', JSON.stringify(tokens));
+      localStorage.setItem('auth_user', JSON.stringify(user));
     } catch (error) {
       console.error('Login error:', error);
       throw error;
     }
   };
 
-  const register = async (email: string, password: string, fullName: string, organizationId?: string) => {
+  const register = async (email: string, password: string, fullName: string, organizationName: string, organizationDomain: string, planSlug: string, paymentMethodId: string) => {
     try {
       const response = await fetch('/api/auth/register', {
         method: 'POST',
@@ -104,8 +129,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         body: JSON.stringify({ 
           email, 
           password, 
-          full_name: fullName,
-          organization_id: organizationId 
+          name: fullName,
+          organization_name: organizationName,
+          organization_domain: organizationDomain,
+          plan_slug: planSlug,
+          billing_cycle: "monthly",
+          payment_method_id: paymentMethodId,
+          billing_address: {
+            line1: "123 Default St",
+            city: "Development",
+            state: "Dev",
+            postal_code: "00000",
+            country: "US"
+          }
         }),
       });
 
@@ -116,12 +152,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       const data = await response.json();
       
-      setUser(data.user);
-      setTokens(data.tokens);
+      // Transform the backend response to match our frontend interface
+      const user = {
+        ...data.user,
+        fullName: data.user.name, // Map 'name' to 'fullName'
+        organizationId: data.user.organization_id, // Map snake_case to camelCase
+        isSuperAdmin: data.user.is_super_admin,
+        superAdminPermissions: data.user.super_admin_permissions
+      };
+
+      const tokens = {
+        accessToken: data.token,
+        refreshToken: data.refresh_token,
+        expiresAt: data.expires_at
+      };
+      
+      setUser(user);
+      setTokens(tokens);
       
       // Store in localStorage
-      localStorage.setItem('auth_tokens', JSON.stringify(data.tokens));
-      localStorage.setItem('auth_user', JSON.stringify(data.user));
+      localStorage.setItem('auth_tokens', JSON.stringify(tokens));
+      localStorage.setItem('auth_user', JSON.stringify(user));
     } catch (error) {
       console.error('Registration error:', error);
       throw error;
@@ -169,10 +220,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       const data = await response.json();
       
-      setTokens(data.tokens);
-      localStorage.setItem('auth_tokens', JSON.stringify(data.tokens));
+      // Transform the backend response to match our frontend interface
+      const newTokens = {
+        accessToken: data.token,
+        refreshToken: data.refresh_token,
+        expiresAt: data.expires_at
+      };
+      
+      setTokens(newTokens);
+      localStorage.setItem('auth_tokens', JSON.stringify(newTokens));
     } catch (error) {
-      console.error('Token refresh error:', error);
       // If refresh fails, logout user
       logout();
       throw error;

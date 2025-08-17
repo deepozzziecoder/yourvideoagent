@@ -70,3 +70,21 @@ export function useBotStatus(sessionId: string) {
     refetchInterval: 10000, // Check every 10 seconds
   });
 }
+
+export function useSessionTranscripts(sessionId: string) {
+  return useQuery({
+    queryKey: ['transcripts', sessionId],
+    queryFn: () => apiService.getSessionTranscripts(sessionId),
+    enabled: !!sessionId,
+    staleTime: 30000, // 30 seconds
+  });
+}
+
+export function useInsightsByType(sessionId: string, type: string) {
+  return useQuery({
+    queryKey: ['insights', sessionId, type],
+    queryFn: () => apiService.getInsightsByType(sessionId, type),
+    enabled: !!sessionId && !!type,
+    staleTime: 30000, // 30 seconds
+  });
+}

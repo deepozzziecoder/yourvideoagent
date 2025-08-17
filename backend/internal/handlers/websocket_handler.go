@@ -6,17 +6,24 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/theeufj/yourvideoagent/internal/middleware"
 	"github.com/theeufj/yourvideoagent/internal/services"
 )
 
 type WebSocketHandler struct {
-	wsService *services.WebSocketServiceImpl
+	wsService   *services.WebSocketServiceImpl
+	authService *services.AuthService
 }
 
 func NewWebSocketHandler(wsService *services.WebSocketServiceImpl) *WebSocketHandler {
 	return &WebSocketHandler{
 		wsService: wsService,
 	}
+}
+
+// SetAuthService sets the auth service for token validation
+func (h *WebSocketHandler) SetAuthService(authService *services.AuthService) {
+	h.authService = authService
 }
 
 // HandleWebSocket handles WebSocket connection requests
@@ -31,10 +38,35 @@ func (h *WebSocketHandler) HandleWebSocket(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Optional: Extract user ID for identification
-	userID := r.URL.Query().Get("user_id")
+	// For development mode, allow connections without auth
+	// In production, you should validate the token here
+	token := r.URL.Query().Get("token")
+	var userID string
+	var orgID string
 
-	log.Printf("[WebSocketHandler] WebSocket connection for session: %s, user: %s", sessionID, userID)
+	if token != "" && h.authService != nil {
+		// Validate the token if provided
+		claims, err := h.authService.ValidateToken(token)
+		if err != nil {
+			log.Printf("[WebSocketHandler] Invalid token: %v", err)
+			http.Error(w, "Invalid authentication token", http.StatusUnauthorized)
+			return
+		}
+		userID = claims.UserID
+		orgID = claims.OrganizationID
+		log.Printf("[WebSocketHandler] Authenticated WebSocket connection: user=%s, org=%s", userID, orgID)
+	} else {
+		// For development, try to get tenant info from context
+		if tenant, ok := middleware.GetTenantFromContext(r.Context()); ok {
+			orgID = tenant.OrganizationID
+			if tenant.UserClaims != nil {
+				userID = tenant.UserClaims.UserID
+			}
+			log.Printf("[WebSocketHandler] WebSocket connection from tenant context: org=%s, user=%s", orgID, userID)
+		}
+	}
+
+	log.Printf("[WebSocketHandler] WebSocket connection for session: %s, user: %s, org: %s", sessionID, userID, orgID)
 
 	// Delegate to the WebSocket service
 	h.wsService.HandleWebSocketConnection(w, r)

@@ -84,7 +84,7 @@ func NewAIService(apiKey string, queries *db.Queries) (*AIService, error) {
 	}
 
 	// Configure the model for generic video call analysis
-	model := client.GenerativeModel("gemini-1.5-flash")
+	model := client.GenerativeModel("gemini-2.5-flash")
 	model.SetTemperature(0.7)
 	model.SetTopK(40)
 	model.SetTopP(0.95)
@@ -192,25 +192,104 @@ func (ai *AIService) buildInitialContextPrompt(context *VideoCallContext) string
 		customPromptStr = fmt.Sprintf("\nCUSTOM ANALYSIS INSTRUCTIONS:\n%s\n", customPrompt)
 	}
 
+	systemPromptStr := ""
+	if systemPrompt, exists := context.CustomPrompts["system"]; exists {
+		systemPromptStr = fmt.Sprintf("\nSYSTEM INSTRUCTIONS:\n%s\n", systemPrompt)
+	}
+
+	// Add bot-specific expertise prompts based on call type
+	expertisePrompt := ai.getExpertisePromptForCallType(context.CallType)
+
 	return fmt.Sprintf(`I'm about to analyze a %s video call. Here's the context for our conversation:
 
 CALL CONTEXT:
 - Call Type: %s
 - Analysis Goals: %s
 - Key Criteria: %s
-- Additional Context: %s
+%s
+SESSION CONTEXT:
+%s
 %s%s
+EXPERTISE FOCUS:
+%s
 
-I'll send you transcript segments as the call progresses. For each segment, please provide insights in JSON format focusing on the specified goals and criteria. Maintain awareness of our conversation history to provide contextual analysis that builds on previous insights.
+I will analyze transcript segments as they come in and provide insights in JSON format. Each insight will include type, category, title, description, confidence score, severity, and actionable suggestions.
 
-Please acknowledge that you understand this context and are ready to analyze transcript segments.`,
+Ready to begin analysis.`,
 		context.CallType,
 		context.CallType,
 		goalsStr,
 		criteriaStr,
-		context.Context,
 		rolesStr,
-		customPromptStr)
+		context.Context,
+		systemPromptStr,
+		customPromptStr,
+		expertisePrompt)
+}
+
+// getExpertisePromptForCallType returns specialized prompts based on call type
+func (ai *AIService) getExpertisePromptForCallType(callType string) string {
+	switch callType {
+	case "sales", "sales_call":
+		return `As a sales analysis expert, focus on:
+- Rapport building and relationship establishment
+- Needs discovery and qualification
+- Objection handling and resolution
+- Closing techniques and timing
+- Product/service positioning
+- Customer engagement and interest levels
+- Next steps and follow-up commitments`
+
+	case "interview", "behavioral_interview", "technical_interview":
+		return `As an interview analysis expert, focus on:
+- Communication clarity and professionalism
+- Answer completeness and relevance
+- Technical competency demonstration
+- Problem-solving methodology
+- Cultural fit indicators
+- Leadership and teamwork examples
+- Question handling and follow-up`
+
+	case "support", "customer_support":
+		return `As a customer support analysis expert, focus on:
+- Problem identification and understanding
+- Solution effectiveness and accuracy
+- Customer satisfaction indicators
+- Empathy and communication style
+- Resolution time and efficiency
+- Follow-up and escalation handling
+- Knowledge base utilization`
+
+	case "training", "coaching":
+		return `As a training and coaching expert, focus on:
+- Knowledge transfer effectiveness
+- Participant engagement and comprehension
+- Skill development and practice
+- Learning objective achievement
+- Interactive participation
+- Feedback quality and timing
+- Action planning and next steps`
+
+	case "meeting", "team_meeting":
+		return `As a meeting effectiveness expert, focus on:
+- Agenda adherence and time management
+- Participation balance and inclusion
+- Decision-making processes
+- Action item clarity and ownership
+- Conflict resolution and consensus
+- Outcome achievement
+- Follow-up and accountability`
+
+	default:
+		return `As a communication analysis expert, focus on:
+- Clear and effective communication
+- Participant engagement levels
+- Content relevance and quality
+- Interaction dynamics
+- Goal achievement progress
+- Areas for improvement
+- Actionable next steps`
+	}
 }
 
 // clearChatSession removes the chat session for a given session ID
@@ -371,24 +450,36 @@ func (ai *AIService) EndCallSession(sessionID string) {
 
 // generateInsights creates AI insights based on transcript content
 func (ai *AIService) generateInsights(ctx context.Context, callCtx *VideoCallContext, text, speaker string) ([]AIInsight, error) {
+	log.Printf("[AI] Generating insights for session %s, speaker: %s, text length: %d", callCtx.SessionID, speaker, len(text))
+	log.Printf("[AI] Call context - Type: %s, Goals: %v, Criteria: %v", callCtx.CallType, callCtx.AnalysisGoals, callCtx.KeyCriteria)
+	log.Printf("[AI] Call context - Context: %s", truncateString(callCtx.Context, 200))
+	log.Printf("[AI] Call context - Previous insights count: %d, Transcript history count: %d", len(callCtx.PreviousInsights), len(callCtx.TranscriptHistory))
+
 	prompt := ai.buildAnalysisPrompt(callCtx, text, speaker)
+	log.Printf("[AI] Generated prompt for session %s (first 1000 chars): %s", callCtx.SessionID, truncateString(prompt, 1000))
 
 	resp, err := ai.model.GenerateContent(ctx, genai.Text(prompt))
 	if err != nil {
+		log.Printf("[AI] Failed to generate AI content for session %s: %v", callCtx.SessionID, err)
 		return nil, fmt.Errorf("failed to generate AI content: %w", err)
 	}
 
 	if len(resp.Candidates) == 0 || len(resp.Candidates[0].Content.Parts) == 0 {
+		log.Printf("[AI] No AI response generated for session %s", callCtx.SessionID)
 		return nil, fmt.Errorf("no AI response generated")
 	}
 
 	// Parse AI response
 	responseText := resp.Candidates[0].Content.Parts[0].(genai.Text)
+	log.Printf("[AI] Received AI response for session %s, length: %d", callCtx.SessionID, len(string(responseText)))
+
 	insights, err := ai.parseAIResponse(string(responseText), callCtx.SessionID)
 	if err != nil {
+		log.Printf("[AI] Failed to parse AI response for session %s: %v", callCtx.SessionID, err)
 		return nil, fmt.Errorf("failed to parse AI response: %w", err)
 	}
 
+	log.Printf("[AI] Successfully generated %d insights for session %s", len(insights), callCtx.SessionID)
 	return insights, nil
 }
 
@@ -480,6 +571,13 @@ Only provide insights with confidence > 0.7. Be constructive and professional.`,
 		customPromptStr)
 } // parseAIResponse parses the AI response JSON into insights
 func (ai *AIService) parseAIResponse(response, sessionID string) ([]AIInsight, error) {
+	// Log the raw response for debugging
+	log.Printf("[AI] Raw AI response for session %s (first 500 chars): %s", sessionID, truncateString(response, 500))
+
+	// Clean the response - remove markdown code blocks if present
+	cleanedResponse := ai.cleanAIResponse(response)
+	log.Printf("[AI] Cleaned AI response for session %s (first 300 chars): %s", sessionID, truncateString(cleanedResponse, 300))
+
 	var aiResponse struct {
 		Insights []struct {
 			Type        string   `json:"type"`
@@ -492,12 +590,16 @@ func (ai *AIService) parseAIResponse(response, sessionID string) ([]AIInsight, e
 		} `json:"insights"`
 	}
 
-	if err := json.Unmarshal([]byte(response), &aiResponse); err != nil {
+	if err := json.Unmarshal([]byte(cleanedResponse), &aiResponse); err != nil {
+		log.Printf("[AI] Failed to parse JSON response for session %s. Error: %v", sessionID, err)
+		log.Printf("[AI] Problematic response content: %s", cleanedResponse)
 		return nil, fmt.Errorf("failed to parse AI JSON response: %w", err)
 	}
 
+	log.Printf("[AI] Successfully parsed %d insights for session %s", len(aiResponse.Insights), sessionID)
+
 	var insights []AIInsight
-	for _, rawInsight := range aiResponse.Insights {
+	for i, rawInsight := range aiResponse.Insights {
 		insight := AIInsight{
 			ID:          uuid.New().String(),
 			SessionID:   sessionID,
@@ -514,24 +616,96 @@ func (ai *AIService) parseAIResponse(response, sessionID string) ([]AIInsight, e
 		// Only include high-confidence insights
 		if insight.Confidence >= 0.7 {
 			insights = append(insights, insight)
+			log.Printf("[AI] Added insight %d for session %s: type=%s, confidence=%.2f, title=%s",
+				i+1, sessionID, insight.Type, insight.Confidence, insight.Title)
+		} else {
+			log.Printf("[AI] Skipped low-confidence insight %d for session %s: confidence=%.2f",
+				i+1, sessionID, insight.Confidence)
 		}
 	}
+
+	// Deduplicate insights before returning
+	insights = ai.deduplicateInsights(insights, sessionID)
 
 	return insights, nil
 }
 
+// cleanAIResponse removes markdown code blocks and other formatting from AI responses
+func (ai *AIService) cleanAIResponse(response string) string {
+	// Remove markdown code blocks (```json ... ```)
+	response = strings.TrimSpace(response)
+
+	// Find JSON content between code blocks
+	if strings.Contains(response, "```") {
+		// Extract content between code blocks
+		lines := strings.Split(response, "\n")
+		var jsonLines []string
+		inCodeBlock := false
+
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "```") {
+				inCodeBlock = !inCodeBlock
+				continue
+			}
+			if inCodeBlock {
+				jsonLines = append(jsonLines, line)
+			}
+		}
+
+		if len(jsonLines) > 0 {
+			response = strings.Join(jsonLines, "\n")
+		}
+	}
+
+	// Clean any remaining markdown artifacts
+	response = strings.ReplaceAll(response, "```json", "")
+	response = strings.ReplaceAll(response, "```", "")
+	response = strings.TrimSpace(response)
+
+	return response
+}
+
+// truncateString safely truncates a string to the specified length
+func truncateString(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen] + "..."
+}
+
 // getVideoCallContext retrieves context for the video call session
 func (ai *AIService) getVideoCallContext(ctx context.Context, sessionID string) (*VideoCallContext, error) {
+	log.Printf("[AI] Getting video call context for session: %s", sessionID)
+
 	// Parse session ID to UUID
 	sessionUUID, err := uuid.Parse(sessionID)
 	if err != nil {
+		log.Printf("[AI] Invalid session ID format for %s: %v", sessionID, err)
 		return nil, fmt.Errorf("invalid session ID format: %w", err)
 	}
 
 	// Get session from database
 	session, err := ai.queries.GetInterviewSessionByID(ctx, pgtype.UUID{Bytes: sessionUUID, Valid: true})
 	if err != nil {
+		log.Printf("[AI] Failed to get session %s from database: %v", sessionID, err)
 		return nil, err
+	}
+
+	log.Printf("[AI] Found session: ID=%s, Title=%s, BotConfigID=%v", sessionID, textToString(session.Title), session.BotConfigurationID.Valid)
+
+	// Get bot configuration for this session if available
+	var botConfig *db.BotConfiguration
+	if session.BotConfigurationID.Valid {
+		config, err := ai.queries.GetBotConfigByID(ctx, session.BotConfigurationID)
+		if err != nil {
+			log.Printf("[AI] Failed to get bot configuration: %v", err)
+		} else {
+			botConfig = &config
+			log.Printf("[AI] Found bot config: ID=%v, Purpose=%s", botConfig.ID, textToString(botConfig.BotPurpose))
+		}
+	} else {
+		log.Printf("[AI] No bot configuration ID available for session %s", sessionID)
 	}
 
 	// Get previous insights
@@ -557,33 +731,47 @@ func (ai *AIService) getVideoCallContext(ctx context.Context, sessionID string) 
 		})
 	}
 
-	// Extract call type and analysis goals from session data
-	// For now, default to interview context but this should be configurable
-	callType := "interview"
-	if textToString(session.Status) == "scheduled" {
-		callType = "interview"
+	// Extract call type and analysis goals from bot configuration
+	callType := "general_meeting"
+	analysisGoals := []string{"communication_assessment", "content_quality", "engagement_levels"}
+	keyCriteria := []string{"clarity of communication", "relevance of responses", "engagement and enthusiasm"}
+	customPrompts := make(map[string]string)
+	contextDescription := fmt.Sprintf("Session for %s", textToString(session.Title))
+
+	if botConfig != nil {
+		// Use bot-specific configuration
+		if botConfig.BotPurpose.Valid && botConfig.BotPurpose.String != "" {
+			callType = botConfig.BotPurpose.String
+		}
+
+		// Extract meeting goals from bot configuration
+		if len(botConfig.MeetingGoals) > 0 {
+			analysisGoals = botConfig.MeetingGoals
+		}
+
+		// Build context from bot instructions and description
+		if botConfig.BotInstructions.Valid && botConfig.BotInstructions.String != "" {
+			contextDescription = fmt.Sprintf("Bot Instructions: %s", botConfig.BotInstructions.String)
+		}
+
+		// Add custom prompts from bot configuration
+		if botConfig.AiSystemPrompt.Valid && botConfig.AiSystemPrompt.String != "" {
+			customPrompts["system"] = botConfig.AiSystemPrompt.String
+		}
+		if botConfig.BotInstructions.Valid && botConfig.BotInstructions.String != "" {
+			customPrompts["analysis"] = fmt.Sprintf("Focus analysis on: %s", botConfig.BotInstructions.String)
+		}
+
+		// Determine key criteria based on bot purpose
+		keyCriteria = ai.getKeyCriteriaForBotPurpose(callType)
+
+		log.Printf("[AI] Using bot configuration: purpose=%s, goals=%v", callType, analysisGoals)
+	} else {
+		log.Printf("[AI] No bot configuration found, using defaults")
 	}
 
-	// Default analysis goals - these should come from user configuration
-	analysisGoals := []string{
-		"communication_assessment",
-		"content_quality",
-		"engagement_levels",
-		"behavioral_indicators",
-	}
-
-	// Default participant roles - should be configurable
-	participantRoles := make(map[string]string)
-	participantRoles["interviewer"] = "interviewer"
-	participantRoles["candidate"] = "candidate"
-
-	// Default key criteria
-	keyCriteria := []string{
-		"clarity of communication",
-		"relevance of responses",
-		"engagement and enthusiasm",
-		"technical competency",
-	}
+	// Set participant roles based on call type
+	participantRoles := ai.getParticipantRolesForCallType(callType)
 
 	return &VideoCallContext{
 		SessionID:         sessionID,
@@ -591,18 +779,106 @@ func (ai *AIService) getVideoCallContext(ctx context.Context, sessionID string) 
 		AnalysisGoals:     analysisGoals,
 		ParticipantRoles:  participantRoles,
 		KeyCriteria:       keyCriteria,
-		Context:           fmt.Sprintf("Session for %s", textToString(session.Title)),
+		Context:           contextDescription,
 		PreviousInsights:  previousInsights,
 		TranscriptHistory: []TranscriptSegment{}, // Will be populated with recent history
-		CustomPrompts:     make(map[string]string),
+		CustomPrompts:     customPrompts,
 	}, nil
+}
+
+// getKeyCriteriaForBotPurpose returns appropriate key criteria based on bot purpose
+func (ai *AIService) getKeyCriteriaForBotPurpose(botPurpose string) []string {
+	switch botPurpose {
+	case "sales", "sales_call":
+		return []string{
+			"rapport building",
+			"needs identification",
+			"objection handling",
+			"closing techniques",
+			"product knowledge",
+		}
+	case "interview", "behavioral_interview", "technical_interview":
+		return []string{
+			"clarity of communication",
+			"relevance of responses",
+			"technical competency",
+			"problem-solving approach",
+			"cultural fit indicators",
+		}
+	case "support", "customer_support":
+		return []string{
+			"problem resolution",
+			"customer satisfaction",
+			"empathy and understanding",
+			"technical accuracy",
+			"follow-up effectiveness",
+		}
+	case "training", "coaching":
+		return []string{
+			"knowledge transfer",
+			"engagement levels",
+			"comprehension indicators",
+			"skill development",
+			"learning progression",
+		}
+	case "meeting", "team_meeting":
+		return []string{
+			"collaboration effectiveness",
+			"decision making",
+			"action item clarity",
+			"participation balance",
+			"meeting objectives",
+		}
+	default:
+		return []string{
+			"clarity of communication",
+			"relevance of responses",
+			"engagement and enthusiasm",
+			"content quality",
+		}
+	}
+}
+
+// getParticipantRolesForCallType returns appropriate participant roles based on call type
+func (ai *AIService) getParticipantRolesForCallType(callType string) map[string]string {
+	roles := make(map[string]string)
+
+	switch callType {
+	case "sales", "sales_call":
+		roles["sales_rep"] = "sales representative"
+		roles["prospect"] = "potential customer"
+		roles["client"] = "existing customer"
+	case "interview", "behavioral_interview", "technical_interview":
+		roles["interviewer"] = "interviewer or hiring manager"
+		roles["candidate"] = "job candidate"
+		roles["panel_member"] = "interview panel member"
+	case "support", "customer_support":
+		roles["agent"] = "support agent"
+		roles["customer"] = "customer seeking assistance"
+		roles["supervisor"] = "support supervisor"
+	case "training", "coaching":
+		roles["trainer"] = "instructor or coach"
+		roles["trainee"] = "learner or participant"
+		roles["facilitator"] = "session facilitator"
+	case "meeting", "team_meeting":
+		roles["moderator"] = "meeting facilitator"
+		roles["participant"] = "team member"
+		roles["stakeholder"] = "key stakeholder"
+		roles["decision_maker"] = "decision authority"
+	default:
+		roles["facilitator"] = "conversation facilitator"
+		roles["participant"] = "active participant"
+		roles["observer"] = "passive observer"
+	}
+
+	return roles
 }
 
 // storeInsight saves an AI insight to the database
 func (ai *AIService) storeInsight(ctx context.Context, insight AIInsight) error {
 	// Convert confidence to pgtype.Numeric
 	confidence := pgtype.Numeric{}
-	if err := confidence.Scan(insight.Confidence); err != nil {
+	if err := confidence.Scan(fmt.Sprintf("%.2f", insight.Confidence)); err != nil {
 		return fmt.Errorf("failed to convert confidence: %w", err)
 	}
 
@@ -864,4 +1140,157 @@ func (ai *AIService) AddCustomPrompt(sessionID, promptType, prompt string) error
 	log.Printf("[AI] Added custom prompt for session %s, type %s", sessionID, promptType)
 	// This would ideally be stored in database for persistence
 	return nil
+}
+
+// AnalyzeText provides general text analysis using Gemini AI
+func (ai *AIService) AnalyzeText(ctx context.Context, prompt string) (string, error) {
+	resp, err := ai.model.GenerateContent(ctx, genai.Text(prompt))
+	if err != nil {
+		return "", fmt.Errorf("failed to generate AI content: %w", err)
+	}
+
+	if len(resp.Candidates) == 0 || len(resp.Candidates[0].Content.Parts) == 0 {
+		return "", fmt.Errorf("no AI response generated")
+	}
+
+	// Extract the response text
+	responseText := resp.Candidates[0].Content.Parts[0].(genai.Text)
+	return string(responseText), nil
+}
+
+// deduplicateInsights removes similar or duplicate insights
+func (ai *AIService) deduplicateInsights(insights []AIInsight, sessionID string) []AIInsight {
+	if len(insights) <= 1 {
+		return insights
+	}
+
+	// First get existing insights from database for this session
+	ctx := context.Background()
+	existingInsights, err := ai.queries.GetSessionInsights(ctx, sessionID)
+	if err != nil {
+		log.Printf("[AI] Warning: Failed to get existing insights for deduplication: %v", err)
+	}
+
+	var deduplicated []AIInsight
+
+	for _, current := range insights {
+		isDuplicate := false
+
+		// Check against existing insights in database
+		for _, existing := range existingInsights {
+			similarity := ai.calculateInsightSimilarityWithDB(current, existing)
+			if similarity > 0.8 { // 80% similarity threshold
+				isDuplicate = true
+				log.Printf("[AI] Removing duplicate insight for session %s: '%s' is %.2f%% similar to existing '%s'",
+					sessionID, current.Title, similarity*100, existing.Title)
+				break
+			}
+		}
+
+		// Check against other insights in this batch
+		if !isDuplicate {
+			for _, existing := range deduplicated {
+				similarity := ai.calculateInsightSimilarity(current, existing)
+				if similarity > 0.8 { // 80% similarity threshold
+					isDuplicate = true
+					log.Printf("[AI] Removing duplicate insight for session %s: '%s' is %.2f%% similar to '%s'",
+						sessionID, current.Title, similarity*100, existing.Title)
+					break
+				}
+			}
+		}
+
+		if !isDuplicate {
+			deduplicated = append(deduplicated, current)
+		}
+	}
+
+	log.Printf("[AI] Deduplication complete for session %s: %d insights reduced to %d",
+		sessionID, len(insights), len(deduplicated))
+
+	return deduplicated
+}
+
+// calculateInsightSimilarity calculates similarity between two insights (0.0 to 1.0)
+func (ai *AIService) calculateInsightSimilarity(insight1, insight2 AIInsight) float64 {
+	// Weight different factors
+	titleSimilarity := ai.calculateStringSimilarity(insight1.Title, insight2.Title)
+	categorySimilarity := ai.calculateStringSimilarity(insight1.Category, insight2.Category)
+	typeSimilarity := 0.0
+	if insight1.Type == insight2.Type {
+		typeSimilarity = 1.0
+	}
+
+	// Description similarity with more weight for shorter descriptions
+	descSimilarity := ai.calculateStringSimilarity(insight1.Description, insight2.Description)
+
+	// Weighted average: title and category are most important for deduplication
+	similarity := (titleSimilarity*0.4 + categorySimilarity*0.3 + typeSimilarity*0.2 + descSimilarity*0.1)
+
+	return similarity
+}
+
+// calculateInsightSimilarityWithDB calculates similarity between new insight and database insight
+func (ai *AIService) calculateInsightSimilarityWithDB(newInsight AIInsight, dbInsight db.AiInsight) float64 {
+	// Weight different factors
+	titleSimilarity := ai.calculateStringSimilarity(newInsight.Title, dbInsight.Title)
+	categorySimilarity := ai.calculateStringSimilarity(newInsight.Category, dbInsight.Category)
+	typeSimilarity := 0.0
+	if string(newInsight.Type) == dbInsight.InsightType {
+		typeSimilarity = 1.0
+	}
+
+	// Description similarity
+	descSimilarity := ai.calculateStringSimilarity(newInsight.Description, dbInsight.Description)
+
+	// Weighted average: title and category are most important for deduplication
+	similarity := (titleSimilarity*0.4 + categorySimilarity*0.3 + typeSimilarity*0.2 + descSimilarity*0.1)
+
+	return similarity
+}
+
+// calculateStringSimilarity calculates similarity between two strings using a simple approach
+func (ai *AIService) calculateStringSimilarity(str1, str2 string) float64 {
+	if str1 == str2 {
+		return 1.0
+	}
+	if str1 == "" || str2 == "" {
+		return 0.0
+	}
+
+	// Normalize strings
+	s1 := strings.ToLower(strings.TrimSpace(str1))
+	s2 := strings.ToLower(strings.TrimSpace(str2))
+
+	if s1 == s2 {
+		return 1.0
+	}
+
+	// Simple word overlap approach
+	words1 := strings.Fields(s1)
+	words2 := strings.Fields(s2)
+
+	if len(words1) == 0 || len(words2) == 0 {
+		return 0.0
+	}
+
+	wordMap1 := make(map[string]bool)
+	for _, word := range words1 {
+		wordMap1[word] = true
+	}
+
+	commonWords := 0
+	for _, word := range words2 {
+		if wordMap1[word] {
+			commonWords++
+		}
+	}
+
+	// Jaccard similarity coefficient
+	unionSize := len(words1) + len(words2) - commonWords
+	if unionSize == 0 {
+		return 0.0
+	}
+
+	return float64(commonWords) / float64(unionSize)
 }

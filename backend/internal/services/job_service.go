@@ -20,14 +20,18 @@ const (
 	JobTypeLowCreditsCheck     = "low_credits_check"
 	JobTypeMonthlyCreditsReset = "monthly_credits_reset"
 	JobTypeProcessWebhook      = "process_webhook"
+	JobTypeScheduleBotInvite   = "schedule_bot_invite"
+	JobTypeInviteBotToMeeting  = "invite_bot_to_meeting"
 )
 
 // JobService handles background job processing with River queue
 type JobService struct {
-	client       *river.Client[pgx.Tx]
-	workers      *river.Workers
-	emailService *EmailService
-	db           *pgxpool.Pool
+	client           *river.Client[pgx.Tx]
+	workers          *river.Workers
+	emailService     *EmailService
+	billingService   *BillingService
+	interviewService *InterviewService
+	db               *pgxpool.Pool
 }
 
 // Job argument structs
@@ -59,6 +63,25 @@ type ProcessWebhookArgs struct {
 }
 
 func (ProcessWebhookArgs) Kind() string { return JobTypeProcessWebhook }
+
+type ScheduleBotInviteArgs struct {
+	SessionID      uuid.UUID `json:"session_id"`
+	MeetingURL     string    `json:"meeting_url"`
+	MeetingStartAt time.Time `json:"meeting_start_at"`
+	OrganizationID uuid.UUID `json:"organization_id"`
+	MeetingTitle   string    `json:"meeting_title"`
+}
+
+func (ScheduleBotInviteArgs) Kind() string { return JobTypeScheduleBotInvite }
+
+type InviteBotToMeetingArgs struct {
+	SessionID      uuid.UUID `json:"session_id"`
+	MeetingURL     string    `json:"meeting_url"`
+	OrganizationID uuid.UUID `json:"organization_id"`
+	MeetingTitle   string    `json:"meeting_title"`
+}
+
+func (InviteBotToMeetingArgs) Kind() string { return JobTypeInviteBotToMeeting }
 
 // Worker implementations
 type SendEmailWorker struct {
@@ -139,11 +162,89 @@ func (w *ProcessWebhookWorker) Work(ctx context.Context, job *river.Job[ProcessW
 	return nil
 }
 
+type ScheduleBotInviteWorker struct {
+	river.WorkerDefaults[ScheduleBotInviteArgs]
+	jobService *JobService
+}
+
+func (w *ScheduleBotInviteWorker) Work(ctx context.Context, job *river.Job[ScheduleBotInviteArgs]) error {
+	args := job.Args
+
+	// Calculate when to invite the bot (2 minutes before meeting)
+	inviteTime := args.MeetingStartAt.Add(-2 * time.Minute)
+
+	// If the invite time is in the past, invite immediately
+	delay := time.Until(inviteTime)
+	if delay < 0 {
+		delay = 0
+	}
+
+	// Schedule the actual bot invitation
+	inviteArgs := InviteBotToMeetingArgs{
+		SessionID:      args.SessionID,
+		MeetingURL:     args.MeetingURL,
+		OrganizationID: args.OrganizationID,
+		MeetingTitle:   args.MeetingTitle,
+	}
+
+	opts := &river.InsertOpts{
+		Queue:    "critical",
+		Priority: 1,
+	}
+
+	err := w.jobService.QueueDelayedJob(ctx, inviteArgs, delay, opts)
+	if err != nil {
+		return fmt.Errorf("failed to schedule bot invitation: %w", err)
+	}
+
+	log.Printf("Scheduled bot invitation for session %s at %s (in %v)",
+		args.SessionID, inviteTime.Format(time.RFC3339), delay)
+	return nil
+}
+
+type InviteBotToMeetingWorker struct {
+	river.WorkerDefaults[InviteBotToMeetingArgs]
+	interviewService *InterviewService
+	billingService   *BillingService
+}
+
+func (w *InviteBotToMeetingWorker) Work(ctx context.Context, job *river.Job[InviteBotToMeetingArgs]) error {
+	args := job.Args
+
+	log.Printf("Inviting bot to meeting for session %s: %s", args.SessionID, args.MeetingTitle)
+
+	// Check credits before inviting bot
+	if w.billingService != nil {
+		err := w.billingService.CheckCreditsBeforeBotInvitation(ctx, args.OrganizationID)
+		if err != nil {
+			log.Printf("Failed credit check for bot invitation: %v", err)
+			return fmt.Errorf("insufficient credits for bot invitation: %w", err)
+		}
+	}
+
+	// Start the interview (this will create the Recall.ai bot)
+	session, err := w.interviewService.StartInterview(ctx, args.SessionID)
+	if err != nil {
+		return fmt.Errorf("failed to start interview session %s: %w", args.SessionID, err)
+	}
+
+	log.Printf("Successfully invited bot to meeting: %s (Session: %s)", args.MeetingTitle, session.ID)
+	return nil
+}
+
 // NewJobService creates a new job service with River queue
-func NewJobService(db *pgxpool.Pool, emailService *EmailService, billingService *BillingService) (*JobService, error) {
+func NewJobService(db *pgxpool.Pool, emailService *EmailService, billingService *BillingService, interviewService *InterviewService) (*JobService, error) {
 	// Run River migrations first
 	if err := runRiverMigrations(context.Background(), db); err != nil {
 		return nil, fmt.Errorf("failed to run River migrations: %w", err)
+	}
+
+	// Create job service instance first
+	jobService := &JobService{
+		emailService:     emailService,
+		billingService:   billingService,
+		interviewService: interviewService,
+		db:               db,
 	}
 
 	workers := river.NewWorkers()
@@ -163,6 +264,15 @@ func NewJobService(db *pgxpool.Pool, emailService *EmailService, billingService 
 
 	river.AddWorker(workers, &ProcessWebhookWorker{})
 
+	river.AddWorker(workers, &ScheduleBotInviteWorker{
+		jobService: jobService,
+	})
+
+	river.AddWorker(workers, &InviteBotToMeetingWorker{
+		interviewService: interviewService,
+		billingService:   billingService,
+	})
+
 	// Create River client
 	riverClient, err := river.NewClient(riverpgxv5.New(db), &river.Config{
 		Queues: map[string]river.QueueConfig{
@@ -170,6 +280,7 @@ func NewJobService(db *pgxpool.Pool, emailService *EmailService, billingService 
 			"critical":         {MaxWorkers: 5},
 			"email":            {MaxWorkers: 15},
 			"billing":          {MaxWorkers: 5},
+			"scheduling":       {MaxWorkers: 3},
 		},
 		Workers: workers,
 	})
@@ -177,12 +288,11 @@ func NewJobService(db *pgxpool.Pool, emailService *EmailService, billingService 
 		return nil, fmt.Errorf("failed to create River client: %w", err)
 	}
 
-	return &JobService{
-		client:       riverClient,
-		workers:      workers,
-		emailService: emailService,
-		db:           db,
-	}, nil
+	// Set the River client
+	jobService.client = riverClient
+	jobService.workers = workers
+
+	return jobService, nil
 }
 
 // runRiverMigrations runs River's built-in migrations
@@ -346,4 +456,40 @@ func (js *JobService) QueueLowCreditsAlert(ctx context.Context, userID, orgID uu
 // Helper method to queue admin notification
 func (js *JobService) QueueAdminNotification(ctx context.Context, adminEmail, notificationType string, templateData map[string]interface{}) error {
 	return js.QueueSendEmail(ctx, notificationType, adminEmail, templateData, nil, nil)
+}
+
+// QueueBotInvitation schedules a bot invitation for a meeting
+func (js *JobService) QueueBotInvitation(ctx context.Context, sessionID, orgID uuid.UUID, meetingURL, meetingTitle string, meetingStartAt time.Time) error {
+	args := ScheduleBotInviteArgs{
+		SessionID:      sessionID,
+		MeetingURL:     meetingURL,
+		MeetingStartAt: meetingStartAt,
+		OrganizationID: orgID,
+		MeetingTitle:   meetingTitle,
+	}
+
+	_, err := js.client.Insert(ctx, args, &river.InsertOpts{
+		Queue:    "scheduling",
+		Priority: 2,
+		UniqueOpts: river.UniqueOpts{
+			ByArgs: true, // Prevent duplicate invitations for the same session
+		},
+	})
+	return err
+}
+
+// QueueImmediateBotInvitation invites a bot to a meeting immediately (for manual triggers)
+func (js *JobService) QueueImmediateBotInvitation(ctx context.Context, sessionID, orgID uuid.UUID, meetingURL, meetingTitle string) error {
+	args := InviteBotToMeetingArgs{
+		SessionID:      sessionID,
+		MeetingURL:     meetingURL,
+		OrganizationID: orgID,
+		MeetingTitle:   meetingTitle,
+	}
+
+	_, err := js.client.Insert(ctx, args, &river.InsertOpts{
+		Queue:    "critical",
+		Priority: 1,
+	})
+	return err
 }

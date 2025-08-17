@@ -56,11 +56,14 @@ func RecoveryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if err := recover(); err != nil {
-				log.Printf("Panic recovered: %v\n%s", err, debug.Stack())
+				log.Printf("🚨 PANIC in %s %s: %v\n%s", r.Method, r.URL.Path, err, debug.Stack())
 				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
 			}
 		}()
+		log.Printf("🔄 Recovery middleware: Processing %s %s", r.Method, r.URL.Path)
 		next.ServeHTTP(w, r)
+		log.Printf("✅ Recovery middleware: Completed %s %s", r.Method, r.URL.Path)
 	})
 }
 
@@ -147,6 +150,9 @@ func AuthenticationMiddleware(authService *services.AuthService) func(http.Handl
 
 			// Add user info to context
 			ctx := context.WithValue(r.Context(), UserKey, userClaims)
+			if userClaims != nil {
+				ctx = context.WithValue(ctx, "user_id", userClaims.UserID)
+			}
 			r = r.WithContext(ctx)
 
 			next.ServeHTTP(w, r)

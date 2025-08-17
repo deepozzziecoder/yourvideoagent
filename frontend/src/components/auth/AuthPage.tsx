@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useBranding } from '../../contexts/BrandingContext';
 
 export const AuthPage: React.FC = () => {
-  const { login, register, isLoading, user } = useAuth();
+  const { login, isLoading, user } = useAuth();
   const { branding } = useBranding();
   const navigate = useNavigate();
   const location = useLocation();
@@ -13,11 +13,16 @@ export const AuthPage: React.FC = () => {
   const isSignupPage = location.pathname === '/signup';
   const [isRegisterMode, setIsRegisterMode] = useState(isSignupPage);
   
+  // Get email from navigation state
+  const prefilledEmail = location.state?.email;
+  
   const [formData, setFormData] = useState({
-    email: '',
+    email: prefilledEmail || '',
     password: '',
     fullName: '',
     confirmPassword: '',
+    organizationName: '',
+    organizationDomain: '',
   });
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,6 +40,13 @@ export const AuthPage: React.FC = () => {
     setIsRegisterMode(location.pathname === '/signup');
   }, [location.pathname]);
 
+  // Update form data when prefilledEmail changes
+  useEffect(() => {
+    if (prefilledEmail) {
+      setFormData(prev => ({ ...prev, email: prefilledEmail }));
+    }
+  }, [prefilledEmail]);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -50,6 +62,19 @@ export const AuthPage: React.FC = () => {
     if (isRegisterMode) {
       if (!formData.fullName) {
         setError('Full name is required');
+        return false;
+      }
+      if (!formData.organizationName) {
+        setError('Organization name is required');
+        return false;
+      }
+      if (!formData.organizationDomain) {
+        setError('Organization domain is required');
+        return false;
+      }
+      // Validate domain format (simple check)
+      if (!/^[a-zA-Z0-9-]+$/.test(formData.organizationDomain)) {
+        setError('Organization domain can only contain letters, numbers, and hyphens');
         return false;
       }
       if (formData.password !== formData.confirmPassword) {
@@ -75,7 +100,10 @@ export const AuthPage: React.FC = () => {
 
     try {
       if (isRegisterMode) {
-        await register(formData.email, formData.password, formData.fullName);
+        // For now, redirect to the full registration flow
+        // This simple form doesn't collect enough information for the new registration API
+        navigate('/signup');
+        return;
       } else {
         await login(formData.email, formData.password);
       }
@@ -137,21 +165,58 @@ export const AuthPage: React.FC = () => {
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="rounded-md shadow-sm -space-y-px">
             {isRegisterMode && (
-              <div>
-                <label htmlFor="fullName" className="sr-only">
-                  Full Name
-                </label>
-                <input
-                  id="fullName"
-                  name="fullName"
-                  type="text"
-                  required={isRegisterMode}
-                  className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                  placeholder="Full Name"
-                  value={formData.fullName}
-                  onChange={handleInputChange}
-                />
-              </div>
+              <>
+                <div>
+                  <label htmlFor="fullName" className="sr-only">
+                    Full Name
+                  </label>
+                  <input
+                    id="fullName"
+                    name="fullName"
+                    type="text"
+                    required={isRegisterMode}
+                    className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                    placeholder="Full Name"
+                    value={formData.fullName}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                
+                <div>
+                  <label htmlFor="organizationName" className="sr-only">
+                    Organization Name
+                  </label>
+                  <input
+                    id="organizationName"
+                    name="organizationName"
+                    type="text"
+                    required={isRegisterMode}
+                    className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                    placeholder="Organization Name"
+                    value={formData.organizationName}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                
+                <div>
+                  <label htmlFor="organizationDomain" className="sr-only">
+                    Organization Domain
+                  </label>
+                  <input
+                    id="organizationDomain"
+                    name="organizationDomain"
+                    type="text"
+                    required={isRegisterMode}
+                    className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                    placeholder="Organization Domain (e.g., company-name)"
+                    value={formData.organizationDomain}
+                    onChange={handleInputChange}
+                  />
+                  <p className="text-xs text-gray-500 mt-1 px-3">
+                    This will be used for your custom URL: {formData.organizationDomain || 'company-name'}.yourvideoagent.com
+                  </p>
+                </div>
+              </>
             )}
             
             <div>

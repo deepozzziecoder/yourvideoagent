@@ -25,20 +25,45 @@ type AiInsight struct {
 }
 
 type ApiKey struct {
-	ID             pgtype.UUID        `db:"id" json:"id"`
-	UserID         pgtype.UUID        `db:"user_id" json:"user_id"`
-	OrganizationID pgtype.UUID        `db:"organization_id" json:"organization_id"`
-	Name           string             `db:"name" json:"name"`
-	KeyHash        string             `db:"key_hash" json:"key_hash"`
-	KeyPrefix      string             `db:"key_prefix" json:"key_prefix"`
-	Permissions    []byte             `db:"permissions" json:"permissions"`
-	Scopes         []string           `db:"scopes" json:"scopes"`
-	LastUsedAt     pgtype.Timestamptz `db:"last_used_at" json:"last_used_at"`
-	UsageCount     pgtype.Int4        `db:"usage_count" json:"usage_count"`
-	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	IsActive       pgtype.Bool        `db:"is_active" json:"is_active"`
-	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	ID             pgtype.UUID `db:"id" json:"id"`
+	UserID         pgtype.UUID `db:"user_id" json:"user_id"`
+	OrganizationID pgtype.UUID `db:"organization_id" json:"organization_id"`
+	Name           string      `db:"name" json:"name"`
+	KeyHash        string      `db:"key_hash" json:"key_hash"`
+	KeyPrefix      string      `db:"key_prefix" json:"key_prefix"`
+	Permissions    []byte      `db:"permissions" json:"permissions"`
+	// Possible scopes: sessions:read, sessions:write, sessions:delete, insights:read, transcripts:read, webhooks:manage, bot:control, analytics:read
+	Scopes     []string           `db:"scopes" json:"scopes"`
+	LastUsedAt pgtype.Timestamptz `db:"last_used_at" json:"last_used_at"`
+	UsageCount pgtype.Int4        `db:"usage_count" json:"usage_count"`
+	ExpiresAt  pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	IsActive   pgtype.Bool        `db:"is_active" json:"is_active"`
+	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type ApiRateLimit struct {
+	ApiKeyID     pgtype.UUID      `db:"api_key_id" json:"api_key_id"`
+	WindowType   string           `db:"window_type" json:"window_type"`
+	WindowStart  pgtype.Timestamp `db:"window_start" json:"window_start"`
+	RequestCount pgtype.Int4      `db:"request_count" json:"request_count"`
+}
+
+type ApiUsageLog struct {
+	ID                pgtype.UUID      `db:"id" json:"id"`
+	ApiKeyID          pgtype.UUID      `db:"api_key_id" json:"api_key_id"`
+	OrganizationID    pgtype.UUID      `db:"organization_id" json:"organization_id"`
+	Endpoint          string           `db:"endpoint" json:"endpoint"`
+	Method            string           `db:"method" json:"method"`
+	StatusCode        int32            `db:"status_code" json:"status_code"`
+	ResponseTimeMs    pgtype.Int4      `db:"response_time_ms" json:"response_time_ms"`
+	CreditsConsumed   pgtype.Int4      `db:"credits_consumed" json:"credits_consumed"`
+	TokensUsed        pgtype.Int4      `db:"tokens_used" json:"tokens_used"`
+	UserAgent         pgtype.Text      `db:"user_agent" json:"user_agent"`
+	IpAddress         *netip.Addr      `db:"ip_address" json:"ip_address"`
+	RequestSizeBytes  pgtype.Int4      `db:"request_size_bytes" json:"request_size_bytes"`
+	ResponseSizeBytes pgtype.Int4      `db:"response_size_bytes" json:"response_size_bytes"`
+	CreatedAt         pgtype.Timestamp `db:"created_at" json:"created_at"`
 }
 
 type AuthAuditLog struct {
@@ -51,6 +76,193 @@ type AuthAuditLog struct {
 	Metadata       []byte             `db:"metadata" json:"metadata"`
 	Success        bool               `db:"success" json:"success"`
 	FailureReason  pgtype.Text        `db:"failure_reason" json:"failure_reason"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+}
+
+// Tracks which bots are currently in meetings to enforce concurrent session limits
+type BotActiveSession struct {
+	ID                 pgtype.UUID      `db:"id" json:"id"`
+	BotConfigurationID pgtype.UUID      `db:"bot_configuration_id" json:"bot_configuration_id"`
+	SessionID          pgtype.UUID      `db:"session_id" json:"session_id"`
+	StartedAt          pgtype.Timestamp `db:"started_at" json:"started_at"`
+	ExpectedEndAt      pgtype.Timestamp `db:"expected_end_at" json:"expected_end_at"`
+}
+
+// Stores white-label bot email configurations for organizations
+type BotConfiguration struct {
+	ID             pgtype.UUID `db:"id" json:"id"`
+	OrganizationID pgtype.UUID `db:"organization_id" json:"organization_id"`
+	BotEmail       string      `db:"bot_email" json:"bot_email"`
+	BotName        string      `db:"bot_name" json:"bot_name"`
+	BotDisplayName pgtype.Text `db:"bot_display_name" json:"bot_display_name"`
+	BotAvatarUrl   pgtype.Text `db:"bot_avatar_url" json:"bot_avatar_url"`
+	BotSignature   pgtype.Text `db:"bot_signature" json:"bot_signature"`
+	EmailProvider  string      `db:"email_provider" json:"email_provider"`
+	EmailUsername  string      `db:"email_username" json:"email_username"`
+	// Encrypted using AES-256, store encryption key in environment variables
+	EmailPasswordEncrypted       string           `db:"email_password_encrypted" json:"email_password_encrypted"`
+	ImapHost                     pgtype.Text      `db:"imap_host" json:"imap_host"`
+	ImapPort                     pgtype.Int4      `db:"imap_port" json:"imap_port"`
+	ImapUseSsl                   pgtype.Bool      `db:"imap_use_ssl" json:"imap_use_ssl"`
+	ImapUseStarttls              pgtype.Bool      `db:"imap_use_starttls" json:"imap_use_starttls"`
+	SmtpHost                     pgtype.Text      `db:"smtp_host" json:"smtp_host"`
+	SmtpPort                     pgtype.Int4      `db:"smtp_port" json:"smtp_port"`
+	SmtpUseSsl                   pgtype.Bool      `db:"smtp_use_ssl" json:"smtp_use_ssl"`
+	SmtpUseStarttls              pgtype.Bool      `db:"smtp_use_starttls" json:"smtp_use_starttls"`
+	CalendarProvider             pgtype.Text      `db:"calendar_provider" json:"calendar_provider"`
+	CalendarCredentialsEncrypted pgtype.Text      `db:"calendar_credentials_encrypted" json:"calendar_credentials_encrypted"`
+	CalendarCalendarID           pgtype.Text      `db:"calendar_calendar_id" json:"calendar_calendar_id"`
+	EmailCheckIntervalMinutes    pgtype.Int4      `db:"email_check_interval_minutes" json:"email_check_interval_minutes"`
+	LastEmailCheckAt             pgtype.Timestamp `db:"last_email_check_at" json:"last_email_check_at"`
+	LastSuccessfulCheckAt        pgtype.Timestamp `db:"last_successful_check_at" json:"last_successful_check_at"`
+	AutoJoinMeetings             pgtype.Bool      `db:"auto_join_meetings" json:"auto_join_meetings"`
+	AutoLeaveAfterMinutes        pgtype.Int4      `db:"auto_leave_after_minutes" json:"auto_leave_after_minutes"`
+	JoinEarlyMinutes             pgtype.Int4      `db:"join_early_minutes" json:"join_early_minutes"`
+	// Regex patterns to detect meeting URLs in email content
+	MeetingUrlPatterns   []string         `db:"meeting_url_patterns" json:"meeting_url_patterns"`
+	SubjectKeywords      []string         `db:"subject_keywords" json:"subject_keywords"`
+	IsActive             pgtype.Bool      `db:"is_active" json:"is_active"`
+	Status               pgtype.Text      `db:"status" json:"status"`
+	LastError            pgtype.Text      `db:"last_error" json:"last_error"`
+	LastErrorAt          pgtype.Timestamp `db:"last_error_at" json:"last_error_at"`
+	ConnectionTestPassed pgtype.Bool      `db:"connection_test_passed" json:"connection_test_passed"`
+	CreatedAt            pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt            pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	CreatedBy            pgtype.UUID      `db:"created_by" json:"created_by"`
+	// The primary purpose of this bot: interview, sales, support, training, team_meeting, general
+	BotPurpose      pgtype.Text `db:"bot_purpose" json:"bot_purpose"`
+	BotDescription  pgtype.Text `db:"bot_description" json:"bot_description"`
+	BotInstructions pgtype.Text `db:"bot_instructions" json:"bot_instructions"`
+	// JSON object defining personality traits, tone, communication style, and empathy level
+	BotPersona []byte `db:"bot_persona" json:"bot_persona"`
+	// AI model used for this bot - standardized on Gemini Pro for all organizations
+	AiModel       pgtype.Text    `db:"ai_model" json:"ai_model"`
+	AiTemperature pgtype.Numeric `db:"ai_temperature" json:"ai_temperature"`
+	AiMaxTokens   pgtype.Int4    `db:"ai_max_tokens" json:"ai_max_tokens"`
+	// Custom system prompt that defines this bots specific AI behavior and expertise
+	AiSystemPrompt                pgtype.Text `db:"ai_system_prompt" json:"ai_system_prompt"`
+	DefaultMeetingDurationMinutes pgtype.Int4 `db:"default_meeting_duration_minutes" json:"default_meeting_duration_minutes"`
+	PreMeetingMessage             pgtype.Text `db:"pre_meeting_message" json:"pre_meeting_message"`
+	PostMeetingMessage            pgtype.Text `db:"post_meeting_message" json:"post_meeting_message"`
+	MeetingGoals                  []string    `db:"meeting_goals" json:"meeting_goals"`
+	IsDefault                     pgtype.Bool `db:"is_default" json:"is_default"`
+	AvailableHours                []byte      `db:"available_hours" json:"available_hours"`
+	MaxConcurrentMeetings         pgtype.Int4 `db:"max_concurrent_meetings" json:"max_concurrent_meetings"`
+	// Alias name for shared email routing (e.g., "support" for bot+support@domain.com)
+	BotAlias pgtype.Text `db:"bot_alias" json:"bot_alias"`
+	// The shared email address when use_shared_email is true
+	SharedEmailAddress pgtype.Text `db:"shared_email_address" json:"shared_email_address"`
+	// Whether this bot uses shared email with alias routing
+	UseSharedEmail pgtype.Bool `db:"use_shared_email" json:"use_shared_email"`
+	// Reference to shared email account when use_shared_email is true
+	SharedEmailAccountID pgtype.UUID `db:"shared_email_account_id" json:"shared_email_account_id"`
+}
+
+type BotHealthCheck struct {
+	ID                 pgtype.UUID      `db:"id" json:"id"`
+	BotConfigurationID pgtype.UUID      `db:"bot_configuration_id" json:"bot_configuration_id"`
+	CheckType          string           `db:"check_type" json:"check_type"`
+	Status             string           `db:"status" json:"status"`
+	ResponseTimeMs     pgtype.Int4      `db:"response_time_ms" json:"response_time_ms"`
+	ErrorMessage       pgtype.Text      `db:"error_message" json:"error_message"`
+	Details            []byte           `db:"details" json:"details"`
+	CreatedAt          pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
+// Comprehensive bot templates derived from frontend predefined templates for specialized bot creation
+type BotTemplate struct {
+	ID                  pgtype.UUID `db:"id" json:"id"`
+	TemplateName        string      `db:"template_name" json:"template_name"`
+	TemplateDescription pgtype.Text `db:"template_description" json:"template_description"`
+	BotPurpose          string      `db:"bot_purpose" json:"bot_purpose"`
+	DefaultBotName      pgtype.Text `db:"default_bot_name" json:"default_bot_name"`
+	DefaultDisplayName  pgtype.Text `db:"default_display_name" json:"default_display_name"`
+	DefaultDescription  pgtype.Text `db:"default_description" json:"default_description"`
+	DefaultInstructions pgtype.Text `db:"default_instructions" json:"default_instructions"`
+	DefaultPersona      []byte      `db:"default_persona" json:"default_persona"`
+	DefaultSystemPrompt pgtype.Text `db:"default_system_prompt" json:"default_system_prompt"`
+	DefaultMeetingGoals []string    `db:"default_meeting_goals" json:"default_meeting_goals"`
+	// Recommended AI model for bots created from this template - standardized on Gemini Pro
+	RecommendedAiModel     pgtype.Text      `db:"recommended_ai_model" json:"recommended_ai_model"`
+	RecommendedTemperature pgtype.Numeric   `db:"recommended_temperature" json:"recommended_temperature"`
+	RecommendedMaxTokens   pgtype.Int4      `db:"recommended_max_tokens" json:"recommended_max_tokens"`
+	IsActive               pgtype.Bool      `db:"is_active" json:"is_active"`
+	CreatedAt              pgtype.Timestamp `db:"created_at" json:"created_at"`
+}
+
+type CreditPackage struct {
+	ID            pgtype.UUID        `db:"id" json:"id"`
+	Name          string             `db:"name" json:"name"`
+	Slug          string             `db:"slug" json:"slug"`
+	Description   pgtype.Text        `db:"description" json:"description"`
+	CreditsAmount int32              `db:"credits_amount" json:"credits_amount"`
+	PriceCents    int32              `db:"price_cents" json:"price_cents"`
+	StripePriceID pgtype.Text        `db:"stripe_price_id" json:"stripe_price_id"`
+	IsActive      pgtype.Bool        `db:"is_active" json:"is_active"`
+	IsBonus       pgtype.Bool        `db:"is_bonus" json:"is_bonus"`
+	ExpiresDays   pgtype.Int4        `db:"expires_days" json:"expires_days"`
+	Popular       pgtype.Bool        `db:"popular" json:"popular"`
+	SortOrder     pgtype.Int4        `db:"sort_order" json:"sort_order"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type CreditTransaction struct {
+	ID                       pgtype.UUID        `db:"id" json:"id"`
+	OrganizationID           pgtype.UUID        `db:"organization_id" json:"organization_id"`
+	TransactionType          string             `db:"transaction_type" json:"transaction_type"`
+	Amount                   int32              `db:"amount" json:"amount"`
+	Description              pgtype.Text        `db:"description" json:"description"`
+	InterviewSessionID       pgtype.UUID        `db:"interview_session_id" json:"interview_session_id"`
+	StripePaymentIntentID    pgtype.Text        `db:"stripe_payment_intent_id" json:"stripe_payment_intent_id"`
+	StripeInvoiceID          pgtype.Text        `db:"stripe_invoice_id" json:"stripe_invoice_id"`
+	CreditsBalanceAfter      int32              `db:"credits_balance_after" json:"credits_balance_after"`
+	BonusCreditsBalanceAfter pgtype.Int4        `db:"bonus_credits_balance_after" json:"bonus_credits_balance_after"`
+	Metadata                 []byte             `db:"metadata" json:"metadata"`
+	CreatedAt                pgtype.Timestamptz `db:"created_at" json:"created_at"`
+}
+
+// Logs all emails processed by the email monitoring service
+type EmailMonitoringLog struct {
+	ID                 pgtype.UUID      `db:"id" json:"id"`
+	BotConfigurationID pgtype.UUID      `db:"bot_configuration_id" json:"bot_configuration_id"`
+	MessageID          pgtype.Text      `db:"message_id" json:"message_id"`
+	Subject            pgtype.Text      `db:"subject" json:"subject"`
+	SenderEmail        pgtype.Text      `db:"sender_email" json:"sender_email"`
+	SenderName         pgtype.Text      `db:"sender_name" json:"sender_name"`
+	ReceivedAt         pgtype.Timestamp `db:"received_at" json:"received_at"`
+	Status             string           `db:"status" json:"status"`
+	ProcessingResult   []byte           `db:"processing_result" json:"processing_result"`
+	MeetingDetected    pgtype.Bool      `db:"meeting_detected" json:"meeting_detected"`
+	MeetingUrl         pgtype.Text      `db:"meeting_url" json:"meeting_url"`
+	MeetingStartTime   pgtype.Timestamp `db:"meeting_start_time" json:"meeting_start_time"`
+	MeetingEndTime     pgtype.Timestamp `db:"meeting_end_time" json:"meeting_end_time"`
+	MeetingType        pgtype.Text      `db:"meeting_type" json:"meeting_type"`
+	SessionCreated     pgtype.Bool      `db:"session_created" json:"session_created"`
+	SessionID          pgtype.UUID      `db:"session_id" json:"session_id"`
+	ErrorMessage       pgtype.Text      `db:"error_message" json:"error_message"`
+	RetryCount         pgtype.Int4      `db:"retry_count" json:"retry_count"`
+	MaxRetries         pgtype.Int4      `db:"max_retries" json:"max_retries"`
+	CreatedAt          pgtype.Timestamp `db:"created_at" json:"created_at"`
+	ResolvedAlias      pgtype.Text      `db:"resolved_alias" json:"resolved_alias"`
+}
+
+type EmailNotification struct {
+	ID             pgtype.UUID        `db:"id" json:"id"`
+	OrganizationID pgtype.UUID        `db:"organization_id" json:"organization_id"`
+	UserID         pgtype.UUID        `db:"user_id" json:"user_id"`
+	EmailType      string             `db:"email_type" json:"email_type"`
+	RecipientEmail string             `db:"recipient_email" json:"recipient_email"`
+	Subject        string             `db:"subject" json:"subject"`
+	HtmlContent    pgtype.Text        `db:"html_content" json:"html_content"`
+	TextContent    pgtype.Text        `db:"text_content" json:"text_content"`
+	SesMessageID   pgtype.Text        `db:"ses_message_id" json:"ses_message_id"`
+	Status         pgtype.Text        `db:"status" json:"status"`
+	ErrorMessage   pgtype.Text        `db:"error_message" json:"error_message"`
+	RetryCount     pgtype.Int4        `db:"retry_count" json:"retry_count"`
+	MaxRetries     pgtype.Int4        `db:"max_retries" json:"max_retries"`
+	TemplateData   []byte             `db:"template_data" json:"template_data"`
+	SentAt         pgtype.Timestamptz `db:"sent_at" json:"sent_at"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
@@ -124,6 +336,7 @@ type InterviewSession struct {
 	Metadata              []byte             `db:"metadata" json:"metadata"`
 	CreatedAt             pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt             pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	BotConfigurationID    pgtype.UUID        `db:"bot_configuration_id" json:"bot_configuration_id"`
 }
 
 type InterviewTranscript struct {
@@ -150,6 +363,23 @@ type InterviewTranscript struct {
 	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
+// Configurable patterns to detect meeting types and assign analysis goals
+type MeetingTypePattern struct {
+	ID                 pgtype.UUID      `db:"id" json:"id"`
+	OrganizationID     pgtype.UUID      `db:"organization_id" json:"organization_id"`
+	PatternName        string           `db:"pattern_name" json:"pattern_name"`
+	SubjectPatterns    []string         `db:"subject_patterns" json:"subject_patterns"`
+	SenderPatterns     []string         `db:"sender_patterns" json:"sender_patterns"`
+	Keywords           []string         `db:"keywords" json:"keywords"`
+	MeetingType        string           `db:"meeting_type" json:"meeting_type"`
+	AnalysisGoals      []string         `db:"analysis_goals" json:"analysis_goals"`
+	CustomPrompts      []byte           `db:"custom_prompts" json:"custom_prompts"`
+	IsActive           pgtype.Bool      `db:"is_active" json:"is_active"`
+	Priority           pgtype.Int4      `db:"priority" json:"priority"`
+	CreatedAt          pgtype.Timestamp `db:"created_at" json:"created_at"`
+	BotConfigurationID pgtype.UUID      `db:"bot_configuration_id" json:"bot_configuration_id"`
+}
+
 type Organization struct {
 	ID                      pgtype.UUID        `db:"id" json:"id"`
 	Name                    string             `db:"name" json:"name"`
@@ -168,6 +398,164 @@ type Organization struct {
 	TrialEndsAt             pgtype.Timestamptz `db:"trial_ends_at" json:"trial_ends_at"`
 	CreatedAt               pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt               pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	InterviewCredits        pgtype.Int4        `db:"interview_credits" json:"interview_credits"`
+	BonusCredits            pgtype.Int4        `db:"bonus_credits" json:"bonus_credits"`
+	CreditsResetDate        pgtype.Timestamptz `db:"credits_reset_date" json:"credits_reset_date"`
+	SubscriptionStatus      pgtype.Text        `db:"subscription_status" json:"subscription_status"`
+	StripeCustomerID        pgtype.Text        `db:"stripe_customer_id" json:"stripe_customer_id"`
+	StripeSubscriptionID    pgtype.Text        `db:"stripe_subscription_id" json:"stripe_subscription_id"`
+	BillingEmail            pgtype.Text        `db:"billing_email" json:"billing_email"`
+	ApiEnabled              pgtype.Bool        `db:"api_enabled" json:"api_enabled"`
+	MaxApiKeys              pgtype.Int4        `db:"max_api_keys" json:"max_api_keys"`
+	ApiRateLimitMultiplier  pgtype.Numeric     `db:"api_rate_limit_multiplier" json:"api_rate_limit_multiplier"`
+	BotEmailEnabled         pgtype.Bool        `db:"bot_email_enabled" json:"bot_email_enabled"`
+	MaxBotConfigurations    pgtype.Int4        `db:"max_bot_configurations" json:"max_bot_configurations"`
+}
+
+// Overview of all organizations for super admin management
+type OrganizationOverview struct {
+	ID                      pgtype.UUID        `db:"id" json:"id"`
+	Name                    string             `db:"name" json:"name"`
+	Slug                    string             `db:"slug" json:"slug"`
+	Domain                  pgtype.Text        `db:"domain" json:"domain"`
+	PlanType                pgtype.Text        `db:"plan_type" json:"plan_type"`
+	IsActive                pgtype.Bool        `db:"is_active" json:"is_active"`
+	CreatedAt               pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	InterviewCredits        pgtype.Int4        `db:"interview_credits" json:"interview_credits"`
+	InterviewsUsedThisMonth pgtype.Int4        `db:"interviews_used_this_month" json:"interviews_used_this_month"`
+	MaxMonthlyInterviews    pgtype.Int4        `db:"max_monthly_interviews" json:"max_monthly_interviews"`
+	TotalUsers              int64              `db:"total_users" json:"total_users"`
+	ActiveUsers             int64              `db:"active_users" json:"active_users"`
+	TotalInterviews         int64              `db:"total_interviews" json:"total_interviews"`
+	CompletedInterviews     int64              `db:"completed_interviews" json:"completed_interviews"`
+	RecentInterviews        int64              `db:"recent_interviews" json:"recent_interviews"`
+	BotConfigured           pgtype.Bool        `db:"bot_configured" json:"bot_configured"`
+	BotStatus               pgtype.Text        `db:"bot_status" json:"bot_status"`
+	BotLastCheck            pgtype.Timestamp   `db:"bot_last_check" json:"bot_last_check"`
+	StripeCustomerID        pgtype.Text        `db:"stripe_customer_id" json:"stripe_customer_id"`
+	SubscriptionStatus      pgtype.Text        `db:"subscription_status" json:"subscription_status"`
+}
+
+// River queue jobs table for background processing
+type RiverJob struct {
+	ID          int64              `db:"id" json:"id"`
+	Args        []byte             `db:"args" json:"args"`
+	Attempt     int16              `db:"attempt" json:"attempt"`
+	AttemptedAt pgtype.Timestamptz `db:"attempted_at" json:"attempted_at"`
+	AttemptedBy []string           `db:"attempted_by" json:"attempted_by"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	Errors      [][]byte           `db:"errors" json:"errors"`
+	FinalizedAt pgtype.Timestamptz `db:"finalized_at" json:"finalized_at"`
+	Kind        string             `db:"kind" json:"kind"`
+	MaxAttempts int16              `db:"max_attempts" json:"max_attempts"`
+	Metadata    []byte             `db:"metadata" json:"metadata"`
+	Priority    int16              `db:"priority" json:"priority"`
+	Queue       string             `db:"queue" json:"queue"`
+	ScheduledAt pgtype.Timestamptz `db:"scheduled_at" json:"scheduled_at"`
+	State       string             `db:"state" json:"state"`
+	Tags        []string           `db:"tags" json:"tags"`
+	UniqueKey   []byte             `db:"unique_key" json:"unique_key"`
+}
+
+// River queue leadership coordination
+type RiverLeader struct {
+	ElectedAt pgtype.Timestamptz `db:"elected_at" json:"elected_at"`
+	ExpiresAt pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	LeaderID  string             `db:"leader_id" json:"leader_id"`
+	Name      string             `db:"name" json:"name"`
+}
+
+// River queue migration tracking
+type RiverMigration struct {
+	ID        int64              `db:"id" json:"id"`
+	CreatedAt pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	Version   int64              `db:"version" json:"version"`
+}
+
+// Centralized email accounts that can be shared by multiple bots using aliases
+type SharedEmailAccount struct {
+	ID             pgtype.UUID `db:"id" json:"id"`
+	OrganizationID pgtype.UUID `db:"organization_id" json:"organization_id"`
+	// The actual email address (e.g., bot@company.com)
+	EmailAddress  string      `db:"email_address" json:"email_address"`
+	EmailName     pgtype.Text `db:"email_name" json:"email_name"`
+	EmailProvider string      `db:"email_provider" json:"email_provider"`
+	// Encrypted using AES-256, store encryption key in environment variables
+	EmailPasswordEncrypted string           `db:"email_password_encrypted" json:"email_password_encrypted"`
+	ImapHost               string           `db:"imap_host" json:"imap_host"`
+	ImapPort               int32            `db:"imap_port" json:"imap_port"`
+	ImapUseSsl             bool             `db:"imap_use_ssl" json:"imap_use_ssl"`
+	ImapUseStarttls        pgtype.Bool      `db:"imap_use_starttls" json:"imap_use_starttls"`
+	SmtpHost               string           `db:"smtp_host" json:"smtp_host"`
+	SmtpPort               int32            `db:"smtp_port" json:"smtp_port"`
+	SmtpUseSsl             pgtype.Bool      `db:"smtp_use_ssl" json:"smtp_use_ssl"`
+	SmtpUseStarttls        pgtype.Bool      `db:"smtp_use_starttls" json:"smtp_use_starttls"`
+	IsActive               pgtype.Bool      `db:"is_active" json:"is_active"`
+	ConnectionTestPassed   pgtype.Bool      `db:"connection_test_passed" json:"connection_test_passed"`
+	LastConnectionTestAt   pgtype.Timestamp `db:"last_connection_test_at" json:"last_connection_test_at"`
+	LastError              pgtype.Text      `db:"last_error" json:"last_error"`
+	CreatedAt              pgtype.Timestamp `db:"created_at" json:"created_at"`
+	UpdatedAt              pgtype.Timestamp `db:"updated_at" json:"updated_at"`
+	CreatedBy              pgtype.UUID      `db:"created_by" json:"created_by"`
+}
+
+type SubscriptionPlan struct {
+	ID                      pgtype.UUID        `db:"id" json:"id"`
+	Name                    string             `db:"name" json:"name"`
+	Slug                    string             `db:"slug" json:"slug"`
+	Description             pgtype.Text        `db:"description" json:"description"`
+	MonthlyPriceCents       int32              `db:"monthly_price_cents" json:"monthly_price_cents"`
+	YearlyPriceCents        pgtype.Int4        `db:"yearly_price_cents" json:"yearly_price_cents"`
+	StripeMonthlyPriceID    pgtype.Text        `db:"stripe_monthly_price_id" json:"stripe_monthly_price_id"`
+	StripeYearlyPriceID     pgtype.Text        `db:"stripe_yearly_price_id" json:"stripe_yearly_price_id"`
+	MonthlyInterviewCredits int32              `db:"monthly_interview_credits" json:"monthly_interview_credits"`
+	Features                []byte             `db:"features" json:"features"`
+	MaxTeamMembers          pgtype.Int4        `db:"max_team_members" json:"max_team_members"`
+	StorageGb               pgtype.Int4        `db:"storage_gb" json:"storage_gb"`
+	IsActive                pgtype.Bool        `db:"is_active" json:"is_active"`
+	IsFeatured              pgtype.Bool        `db:"is_featured" json:"is_featured"`
+	SortOrder               pgtype.Int4        `db:"sort_order" json:"sort_order"`
+	ApiRateLimit            pgtype.Int4        `db:"api_rate_limit" json:"api_rate_limit"`
+	WebhookEndpointsLimit   pgtype.Int4        `db:"webhook_endpoints_limit" json:"webhook_endpoints_limit"`
+	CreatedAt               pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt               pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+// Audit log for all super admin actions across the system
+type SuperAdminAuditLog struct {
+	ID                   pgtype.UUID        `db:"id" json:"id"`
+	SuperAdminUserID     pgtype.UUID        `db:"super_admin_user_id" json:"super_admin_user_id"`
+	Action               string             `db:"action" json:"action"`
+	TargetType           string             `db:"target_type" json:"target_type"`
+	TargetID             pgtype.UUID        `db:"target_id" json:"target_id"`
+	TargetOrganizationID pgtype.UUID        `db:"target_organization_id" json:"target_organization_id"`
+	Details              []byte             `db:"details" json:"details"`
+	IpAddress            *netip.Addr        `db:"ip_address" json:"ip_address"`
+	UserAgent            pgtype.Text        `db:"user_agent" json:"user_agent"`
+	Success              bool               `db:"success" json:"success"`
+	ErrorMessage         pgtype.Text        `db:"error_message" json:"error_message"`
+	CreatedAt            pgtype.Timestamptz `db:"created_at" json:"created_at"`
+}
+
+// System-wide analytics view for super admin dashboard
+type SystemAnalytic struct {
+	TotalOrganizations       int64 `db:"total_organizations" json:"total_organizations"`
+	ActiveOrganizations      int64 `db:"active_organizations" json:"active_organizations"`
+	TotalUsers               int64 `db:"total_users" json:"total_users"`
+	ActiveUsers              int64 `db:"active_users" json:"active_users"`
+	TotalInterviews          int64 `db:"total_interviews" json:"total_interviews"`
+	CompletedInterviews      int64 `db:"completed_interviews" json:"completed_interviews"`
+	ActiveInterviews         int64 `db:"active_interviews" json:"active_interviews"`
+	InterviewsLast30Days     int64 `db:"interviews_last_30_days" json:"interviews_last_30_days"`
+	TotalCreditsAvailable    int64 `db:"total_credits_available" json:"total_credits_available"`
+	CreditsUsedThisMonth     int64 `db:"credits_used_this_month" json:"credits_used_this_month"`
+	StarterPlans             int64 `db:"starter_plans" json:"starter_plans"`
+	ProfessionalPlans        int64 `db:"professional_plans" json:"professional_plans"`
+	EnterprisePlans          int64 `db:"enterprise_plans" json:"enterprise_plans"`
+	TotalBotConfigurations   int64 `db:"total_bot_configurations" json:"total_bot_configurations"`
+	ActiveBotConfigurations  int64 `db:"active_bot_configurations" json:"active_bot_configurations"`
+	TotalEmailsProcessed     int64 `db:"total_emails_processed" json:"total_emails_processed"`
+	MeetingsDetectedViaEmail int64 `db:"meetings_detected_via_email" json:"meetings_detected_via_email"`
 }
 
 type User struct {
@@ -186,6 +574,10 @@ type User struct {
 	LastLoginAt            pgtype.Timestamptz `db:"last_login_at" json:"last_login_at"`
 	CreatedAt              pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	// Flag indicating if user has super admin privileges across all organizations
+	IsSuperAdmin pgtype.Bool `db:"is_super_admin" json:"is_super_admin"`
+	// JSON array of specific super admin permissions
+	SuperAdminPermissions []byte `db:"super_admin_permissions" json:"super_admin_permissions"`
 }
 
 type UserSession struct {

@@ -10,11 +10,19 @@ INSERT INTO users (
 ) RETURNING *;
 
 -- name: GetUserByID :one
-SELECT * FROM users
+SELECT id, organization_id, email, password_hash, name, role, email_verified, 
+       email_verification_token, password_reset_token, password_reset_expires, 
+       preferences, is_active, last_login_at, created_at, updated_at,
+       is_super_admin, super_admin_permissions
+FROM users
 WHERE id = $1;
 
 -- name: GetUserByEmail :one
-SELECT * FROM users
+SELECT id, organization_id, email, password_hash, name, role, email_verified, 
+       email_verification_token, password_reset_token, password_reset_expires, 
+       preferences, is_active, last_login_at, created_at, updated_at,
+       is_super_admin, super_admin_permissions
+FROM users
 WHERE email = $1;
 
 -- name: GetUsersByOrganization :many

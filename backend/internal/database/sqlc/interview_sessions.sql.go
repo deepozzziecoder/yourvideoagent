@@ -19,10 +19,10 @@ INSERT INTO interview_sessions (
     recall_bot_status, recall_bot_join_time, recall_bot_leave_time,
     transcription_provider, language_code, scheduled_start_time,
     scheduled_end_time, actual_start_time, actual_end_time,
-    status, security_token, public_access, metadata
+    status, security_token, public_access, metadata, bot_configuration_id
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
-) RETURNING id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24
+) RETURNING id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id
 `
 
 type CreateInterviewSessionParams struct {
@@ -49,6 +49,7 @@ type CreateInterviewSessionParams struct {
 	SecurityToken         pgtype.Text        `db:"security_token" json:"security_token"`
 	PublicAccess          pgtype.Bool        `db:"public_access" json:"public_access"`
 	Metadata              []byte             `db:"metadata" json:"metadata"`
+	BotConfigurationID    pgtype.UUID        `db:"bot_configuration_id" json:"bot_configuration_id"`
 }
 
 // Interview Sessions queries
@@ -77,6 +78,7 @@ func (q *Queries) CreateInterviewSession(ctx context.Context, arg CreateIntervie
 		arg.SecurityToken,
 		arg.PublicAccess,
 		arg.Metadata,
+		arg.BotConfigurationID,
 	)
 	var i InterviewSession
 	err := row.Scan(
@@ -105,6 +107,7 @@ func (q *Queries) CreateInterviewSession(ctx context.Context, arg CreateIntervie
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BotConfigurationID,
 	)
 	return i, err
 }
@@ -120,7 +123,7 @@ func (q *Queries) DeleteInterviewSession(ctx context.Context, id pgtype.UUID) er
 }
 
 const getActiveInterviewSessions = `-- name: GetActiveInterviewSessions :many
-SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at FROM interview_sessions
+SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id FROM interview_sessions
 WHERE status = 'active'
 ORDER BY actual_start_time DESC
 `
@@ -160,6 +163,7 @@ func (q *Queries) GetActiveInterviewSessions(ctx context.Context) ([]InterviewSe
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.BotConfigurationID,
 		); err != nil {
 			return nil, err
 		}
@@ -172,7 +176,7 @@ func (q *Queries) GetActiveInterviewSessions(ctx context.Context) ([]InterviewSe
 }
 
 const getInterviewSessionByID = `-- name: GetInterviewSessionByID :one
-SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at FROM interview_sessions
+SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id FROM interview_sessions
 WHERE id = $1
 `
 
@@ -205,12 +209,13 @@ func (q *Queries) GetInterviewSessionByID(ctx context.Context, id pgtype.UUID) (
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BotConfigurationID,
 	)
 	return i, err
 }
 
 const getInterviewSessionByInterviewID = `-- name: GetInterviewSessionByInterviewID :one
-SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at FROM interview_sessions
+SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id FROM interview_sessions
 WHERE interview_id = $1
 `
 
@@ -243,12 +248,13 @@ func (q *Queries) GetInterviewSessionByInterviewID(ctx context.Context, intervie
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BotConfigurationID,
 	)
 	return i, err
 }
 
 const getInterviewSessionsByOrganization = `-- name: GetInterviewSessionsByOrganization :many
-SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at FROM interview_sessions
+SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id FROM interview_sessions
 WHERE organization_id = $1
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3
@@ -295,6 +301,7 @@ func (q *Queries) GetInterviewSessionsByOrganization(ctx context.Context, arg Ge
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.BotConfigurationID,
 		); err != nil {
 			return nil, err
 		}
@@ -307,7 +314,7 @@ func (q *Queries) GetInterviewSessionsByOrganization(ctx context.Context, arg Ge
 }
 
 const getInterviewSessionsByUser = `-- name: GetInterviewSessionsByUser :many
-SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at FROM interview_sessions
+SELECT id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id FROM interview_sessions
 WHERE user_id = $1
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3
@@ -354,6 +361,7 @@ func (q *Queries) GetInterviewSessionsByUser(ctx context.Context, arg GetIntervi
 			&i.Metadata,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.BotConfigurationID,
 		); err != nil {
 			return nil, err
 		}
@@ -386,7 +394,7 @@ UPDATE interview_sessions SET
     metadata = $18,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at
+RETURNING id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id
 `
 
 type UpdateInterviewSessionParams struct {
@@ -458,6 +466,7 @@ func (q *Queries) UpdateInterviewSession(ctx context.Context, arg UpdateIntervie
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BotConfigurationID,
 	)
 	return i, err
 }
@@ -467,7 +476,7 @@ UPDATE interview_sessions SET
     status = $2,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at
+RETURNING id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id
 `
 
 type UpdateInterviewSessionStatusParams struct {
@@ -504,6 +513,7 @@ func (q *Queries) UpdateInterviewSessionStatus(ctx context.Context, arg UpdateIn
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BotConfigurationID,
 	)
 	return i, err
 }
@@ -515,7 +525,7 @@ UPDATE interview_sessions SET
     recall_bot_join_time = $4,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at
+RETURNING id, organization_id, user_id, interview_id, title, description, meeting_url, meeting_platform, meeting_id, recall_bot_id, recall_bot_status, recall_bot_join_time, recall_bot_leave_time, transcription_provider, language_code, scheduled_start_time, scheduled_end_time, actual_start_time, actual_end_time, status, security_token, public_access, metadata, created_at, updated_at, bot_configuration_id
 `
 
 type UpdateRecallBotInfoParams struct {
@@ -559,6 +569,7 @@ func (q *Queries) UpdateRecallBotInfo(ctx context.Context, arg UpdateRecallBotIn
 		&i.Metadata,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BotConfigurationID,
 	)
 	return i, err
 }

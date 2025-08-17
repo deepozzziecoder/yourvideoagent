@@ -1,21 +1,74 @@
-import React from 'react';
-import { Plus, Calendar, Users, TrendingUp, Clock, Mic } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import React, { useMemo } from 'react';
+import { Plus, Calendar, Users, Clock, Mic, CheckCircle, Bot } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useInterviewSessions } from '../hooks/useInterview';
-import { format } from 'date-fns';
+import { useBotConfigurations } from '../hooks/useBots';
+import { format, startOfWeek, endOfWeek, isWithinInterval, isToday } from 'date-fns';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import ErrorMessage from '../components/common/ErrorMessage';
+import type { InterviewSession } from '../stores/interviewStore';
 
 const DashboardPage: React.FC = () => {
-  const { data: sessions, isLoading, error } = useInterviewSessions();
+  const navigate = useNavigate();
+  const { data: sessionsData, isLoading, error } = useInterviewSessions();
+  const { data: botsData, isLoading: botsLoading } = useBotConfigurations();
 
-  const stats = [
-    { name: 'Total Interviews', value: (sessions as any)?.sessions?.length || 0, icon: Users, color: 'text-blue-600' },
-    { name: 'This Week', value: '3', icon: Calendar, color: 'text-green-600' },
-    { name: 'Success Rate', value: '87%', icon: TrendingUp, color: 'text-purple-600' },
-  ];
+  // Extract sessions from the response (handle both array and object formats)
+  const sessions = useMemo(() => {
+    if (!sessionsData) return [];
+    
+    // Handle both response formats: direct array or object with sessions property
+    if (Array.isArray(sessionsData)) {
+      return sessionsData as InterviewSession[];
+    } else if ((sessionsData as any)?.sessions) {
+      return (sessionsData as any).sessions as InterviewSession[];
+    }
+    
+    return [];
+  }, [sessionsData]);
 
-  if (isLoading) {
+  // Calculate actual stats from the data
+  const stats = useMemo(() => {
+    // Extract bot configurations from the response
+    const botConfigurations = botsData ? (Array.isArray(botsData) ? botsData : (botsData as any).configurations || []) : [];
+    const totalBots = botConfigurations.length;
+    
+    if (!sessions.length) {
+      return [
+        { name: 'AI Assistants', value: totalBots, icon: Bot, color: 'text-purple-600' },
+        { name: 'Video Calls', value: 0, icon: Users, color: 'text-blue-600' },
+        { name: 'This Week', value: 0, icon: Calendar, color: 'text-green-600' },
+        { name: 'Completed', value: 0, icon: CheckCircle, color: 'text-emerald-600' },
+      ];
+    }
+
+    const sessionList = sessions;
+    const totalSessions = sessionList.length;
+
+    // Calculate sessions this week
+    const now = new Date();
+    const weekStart = startOfWeek(now, { weekStartsOn: 0 }); // Sunday
+    const weekEnd = endOfWeek(now, { weekStartsOn: 0 }); // Saturday
+    
+    const thisWeekSessions = sessionList.filter((session: InterviewSession) => {
+      const sessionDate = new Date(session.scheduled_at);
+      return isWithinInterval(sessionDate, { start: weekStart, end: weekEnd });
+    }).length;
+
+    // Calculate completed sessions
+    const completedSessions = sessionList.filter((session: InterviewSession) => 
+      session.status === 'completed'
+    ).length;
+
+    return [
+      { name: 'AI Assistants', value: totalBots, icon: Bot, color: 'text-purple-600' },
+      { name: 'Video Calls', value: totalSessions, icon: Users, color: 'text-blue-600' },
+      { name: 'This Week', value: thisWeekSessions, icon: Calendar, color: 'text-green-600' },
+      { name: 'Completed', value: completedSessions, icon: CheckCircle, color: 'text-emerald-600' },
+    ];
+  }, [sessions, botsData]);
+
+  if (isLoading || botsLoading) {
     return (
       <div className="flex justify-center items-center h-64">
         <LoadingSpinner size="lg" />
@@ -27,7 +80,7 @@ const DashboardPage: React.FC = () => {
     return (
       <ErrorMessage
         title="Failed to load dashboard"
-        message="There was an error loading your interview data. Please try again."
+        message="There was an error loading your session data. Please try again."
         action={
           <button 
             onClick={() => window.location.reload()} 
@@ -43,16 +96,28 @@ const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
-        <h2 className="text-3xl font-bold text-gray-900">Dashboard</h2>
-        <Link to="/interview/new" className="btn-primary flex items-center">
-          <Plus className="w-4 h-4 mr-2" />
-          New Interview
-        </Link>
+      <div className="flex justify-between items-start">
+        <div>
+          <h2 className="text-3xl font-bold text-gray-900">Video Call Dashboard</h2>
+          <p className="mt-2 text-gray-600">Manage your AI-powered video call recordings and insights</p>
+        </div>
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 max-w-md">
+          <h3 className="text-sm font-medium text-blue-900 mb-2">🎥 Getting Started</h3>
+          <p className="text-sm text-blue-700 mb-3">
+            Start recording and analyzing your video calls with AI. Your bot will automatically join meetings, 
+            transcribe conversations, and provide real-time insights during calls.
+          </p>
+          <Link 
+            to="/dashboard/bots" 
+            className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-800"
+          >
+            Configure Your AI Assistant →
+          </Link>
+        </div>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -71,26 +136,81 @@ const DashboardPage: React.FC = () => {
         })}
       </div>
 
-      {/* Recent Interviews */}
+      {/* Today's Sessions */}
+      {sessions.length > 0 && (() => {
+        const todaySessions = sessions.filter((session: InterviewSession) => {
+          const sessionDate = new Date(session.scheduled_at);
+          return isToday(sessionDate);
+        });
+
+        if (todaySessions.length > 0) {
+          return (
+            <div className="card">
+              <div className="flex items-center mb-4">
+                <Calendar className="h-5 w-5 text-blue-600 mr-2" />
+                <h3 className="text-lg font-semibold text-gray-900">Today's Video Calls</h3>
+                <span className="ml-2 bg-blue-100 text-blue-800 text-xs font-medium px-2 py-1 rounded-full">
+                  {todaySessions.length}
+                </span>
+              </div>
+              <div className="space-y-3">
+                {todaySessions.map((session: InterviewSession) => (
+                  <div key={session.id} className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+                    <div className="flex items-center">
+                      <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center mr-3">
+                        <Mic className="w-5 h-5 text-blue-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">{session.candidate_name || 'Video Call'}</p>
+                        <p className="text-xs text-gray-500">{session.position || 'AI-Assisted Recording'}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-medium text-gray-900">
+                        {format(new Date(session.scheduled_at), 'h:mm a')}
+                      </p>
+                      <Link
+                        to={`/interview/${session.id}`}
+                        className="text-xs text-blue-600 hover:text-blue-800"
+                      >
+                        Join →
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+        return null;
+      })()}
+
+      {/* Recent Sessions */}
       <div className="card">
         <div className="flex justify-between items-center mb-6">
-          <h3 className="text-lg font-semibold text-gray-900">Recent Interviews</h3>
-          <Link to="/interviews" className="text-primary-600 hover:text-primary-700 font-medium">
+          <h3 className="text-lg font-semibold text-gray-900">Recent Video Calls</h3>
+          <Link to="/dashboard/reports" className="text-primary-600 hover:text-primary-700 font-medium">
             View all
           </Link>
         </div>
 
-        {!(sessions as any)?.sessions?.length ? (
+        {!sessions.length ? (
           <div className="text-center py-12">
             <Mic className="mx-auto h-12 w-12 text-gray-400" />
-            <h3 className="mt-4 text-lg font-medium text-gray-900">No interviews yet</h3>
-            <p className="mt-2 text-sm text-gray-500">
-              Get started by creating your first interview session.
+            <h3 className="mt-4 text-lg font-medium text-gray-900">No video calls yet</h3>
+            <p className="mt-2 text-sm text-gray-500 max-w-md mx-auto">
+              Create your first AI-powered video call recording. Your assistant will automatically join meetings, 
+              transcribe conversations, and provide insights during calls.
             </p>
-            <Link to="/interview/new" className="btn-primary mt-4 inline-flex items-center">
-              <Plus className="w-4 h-4 mr-2" />
-              Create Interview
-            </Link>
+            <div className="mt-6 space-y-2">
+              <Link to="/interview/new" className="btn-primary inline-flex items-center">
+                <Plus className="w-4 h-4 mr-2" />
+                Start Recording
+              </Link>
+              <div className="text-xs text-gray-500">
+                Need help? <Link to="/dashboard/bots" className="text-blue-600 hover:text-blue-800">Set up your AI assistant first</Link>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="overflow-hidden">
@@ -98,16 +218,16 @@ const DashboardPage: React.FC = () => {
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Candidate
+                    Participant
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Position
+                    Call Type
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Status
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Scheduled
+                    Date & Time
                   </th>
                   <th className="relative px-6 py-3">
                     <span className="sr-only">Actions</span>
@@ -115,20 +235,24 @@ const DashboardPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {(sessions as any).sessions.slice(0, 5).map((session: any) => (
-                  <tr key={session.id} className="hover:bg-gray-50">
+                {sessions.slice(0, 5).map((session: InterviewSession) => (
+                  <tr 
+                    key={session.id} 
+                    className="hover:bg-gray-50 cursor-pointer"
+                    onClick={() => navigate(`/dashboard/session/${session.id}`)}
+                  >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div>
                         <div className="text-sm font-medium text-gray-900">
-                          {session.candidate_name}
+                          {session.candidate_name || 'Anonymous User'}
                         </div>
                         <div className="text-sm text-gray-500">
-                          {session.candidate_email}
+                          {session.candidate_email || 'No email provided'}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {session.position}
+                      {session.position || 'Video Call Recording'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`
@@ -143,15 +267,16 @@ const DashboardPage: React.FC = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       <div className="flex items-center">
                         <Clock className="w-4 h-4 mr-1" />
-                        {format(new Date(session.scheduled_at), 'MMM d, yyyy')}
+                        {format(new Date(session.scheduled_at), 'MMM d, yyyy h:mm a')}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <Link
-                        to={`/interview/${session.id}`}
+                        to={`/dashboard/session/${session.id}`}
                         className="text-primary-600 hover:text-primary-900"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        View
+                        View Details
                       </Link>
                     </td>
                   </tr>

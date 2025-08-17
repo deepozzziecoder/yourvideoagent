@@ -2,7 +2,7 @@
 -- This enables organizations to use the API programmatically
 
 -- API Keys table for organizations
-CREATE TABLE api_keys (
+CREATE TABLE IF NOT EXISTS api_keys (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL, -- User-friendly name like "Production API", "Dev Environment"

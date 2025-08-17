@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useInterviewSession } from '../hooks/useInterview';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useInterviewStore } from '../stores/interviewStore';
+import { useAuth } from '../contexts/AuthContext';
 
 import TranscriptPanel from '../components/interview/TranscriptPanel';
 import AIInsightsPanel from '../components/interview/AIInsightsPanel';
@@ -15,7 +16,7 @@ import ErrorMessage from '../components/common/ErrorMessage';
 
 const InterviewPage: React.FC = () => {
   const { sessionId } = useParams<{ sessionId: string }>();
-  const [token] = useState(localStorage.getItem('auth_token') || undefined);
+  const { tokens } = useAuth(); // Get tokens from auth context
   
   // If sessionId is "new", show the new interview form
   if (sessionId === 'new') {
@@ -24,7 +25,7 @@ const InterviewPage: React.FC = () => {
   
   // Hooks
   const { data: session, isLoading, error } = useInterviewSession(sessionId!);
-  const { isConnected, connectionState } = useWebSocket(sessionId!, token);
+  const { isConnected, connectionState } = useWebSocket(sessionId!, tokens?.accessToken);
   
   // Store
   const { 
@@ -72,6 +73,24 @@ const InterviewPage: React.FC = () => {
     <div className="space-y-6">
       {/* Connection Status */}
       <ConnectionStatus isConnected={isConnected} connectionState={connectionState} />
+      
+      {/* Auto-setup Status */}
+      {isConnected && (session as any)?.meeting_url && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+          <div className="flex items-start space-x-2">
+            <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse mt-2"></div>
+            <div>
+              <h4 className="text-sm font-medium text-green-900 mb-1">
+                🤖 AI Interview Assistant Ready
+              </h4>
+              <p className="text-sm text-green-700">
+                WebSocket connected and bot configured for auto-recording. The interview will automatically 
+                start transcribing and generating AI insights when participants join the meeting.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
       
       {/* Session Header */}
       <SessionHeader session={session as any} />

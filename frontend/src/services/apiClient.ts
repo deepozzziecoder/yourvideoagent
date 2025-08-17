@@ -137,6 +137,23 @@ export class ApiClient {
 
     return response.json();
   }
+
+  // Bot Configuration methods
+  async createBot<T>(botData: any): Promise<T> {
+    return this.post('/bot-configurations', botData);
+  }
+
+  async updateBotStatus<T>(botId: string, isActive: boolean): Promise<T> {
+    return this.put(`/bot-configurations/${botId}/status`, { is_active: isActive });
+  }
+
+  async getBots<T>(): Promise<T> {
+    return this.get('/bot-configurations');
+  }
+
+  async getBotTemplates<T>(): Promise<T> {
+    return this.get('/bot-templates');
+  }
 }
 
 // Create a singleton instance

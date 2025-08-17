@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import BotConfigurationPage from '../pages/BotConfigurationPage'
+import BotsPage from '../pages/BotsPage'
 
 // Mock the botConfigurationService to avoid API calls
 vi.mock('../services/botConfigurationService', () => ({
@@ -72,7 +72,7 @@ vi.mock('../services/botConfigurationService', () => ({
 
 describe('Bot Configuration Integration', () => {
   it('should render the bot configuration page without errors', async () => {
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
     
     // Wait for loading to finish
     await waitFor(() => {
@@ -88,7 +88,7 @@ describe('Bot Configuration Integration', () => {
   })
 
   it('should show form validation', async () => {
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
     const user = userEvent.setup()
     
     // Wait for loading to finish
@@ -107,7 +107,7 @@ describe('Bot Configuration Integration', () => {
   })
 
   it('should validate email format', async () => {
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
     const user = userEvent.setup()
     
     // Wait for loading to finish

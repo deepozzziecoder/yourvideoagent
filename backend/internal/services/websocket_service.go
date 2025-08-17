@@ -2,6 +2,7 @@ package services
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"sync"
@@ -17,6 +18,10 @@ type WebSocketServiceImpl struct {
 
 	// WebSocket upgrader configuration
 	upgrader websocket.Upgrader
+
+	// Message deduplication
+	recentMessages map[string]time.Time // messageKey -> timestamp
+	messageMutex   sync.RWMutex
 }
 
 // Client represents a connected WebSocket client
@@ -44,7 +49,8 @@ type ConnectionMessage struct {
 
 func NewWebSocketService() *WebSocketServiceImpl {
 	return &WebSocketServiceImpl{
-		connections: make(map[string]map[*websocket.Conn]bool),
+		connections:    make(map[string]map[*websocket.Conn]bool),
+		recentMessages: make(map[string]time.Time),
 		upgrader: websocket.Upgrader{
 			ReadBufferSize:  1024,
 			WriteBufferSize: 1024,
@@ -148,6 +154,26 @@ func (ws *WebSocketServiceImpl) unregisterClient(client *Client) {
 
 // BroadcastToSession sends a message to all clients connected to a specific session
 func (ws *WebSocketServiceImpl) BroadcastToSession(sessionID, messageType string, data interface{}) error {
+	// Generate message key for deduplication
+	messageKey := ws.generateMessageKey(sessionID, messageType, data)
+
+	// Check for recent duplicates
+	ws.messageMutex.Lock()
+	if lastSent, exists := ws.recentMessages[messageKey]; exists {
+		if time.Since(lastSent) < 2*time.Second { // Prevent duplicates within 2 seconds
+			ws.messageMutex.Unlock()
+			log.Printf("[WebSocket] Ignoring duplicate message: session=%s, type=%s", sessionID, messageType)
+			return nil
+		}
+	}
+
+	// Record this message
+	ws.recentMessages[messageKey] = time.Now()
+
+	// Clean up old entries periodically
+	ws.cleanupOldMessages()
+	ws.messageMutex.Unlock()
+
 	message := WebSocketMessage{
 		Type:      messageType,
 		SessionID: sessionID,
@@ -192,6 +218,47 @@ func (ws *WebSocketServiceImpl) BroadcastToSession(sessionID, messageType string
 		sessionID, messageType, sentCount)
 
 	return nil
+}
+
+// generateMessageKey creates a unique key for message deduplication
+func (ws *WebSocketServiceImpl) generateMessageKey(sessionID, messageType string, data interface{}) string {
+	if messageType == "transcript_partial" || messageType == "transcript_final" {
+		// For transcript messages, try to extract content from the data
+		if dataMap, ok := data.(map[string]interface{}); ok {
+			speaker := fmt.Sprintf("%v", dataMap["speaker"])
+			content := fmt.Sprintf("%v", dataMap["content"])
+			isPartial := fmt.Sprintf("%v", dataMap["is_partial"])
+
+			if len(content) > 50 {
+				content = content[:50] // First 50 chars
+			}
+			return fmt.Sprintf("%s:%s:%s:%s:%s", sessionID, messageType, speaker, isPartial, content)
+		}
+
+		// Try to use reflection to access fields
+		dataStr := fmt.Sprintf("%v", data)
+		if len(dataStr) > 100 {
+			dataStr = dataStr[:100]
+		}
+		return fmt.Sprintf("%s:%s:%s", sessionID, messageType, dataStr)
+	}
+
+	// For other messages, use a simpler key
+	dataStr := fmt.Sprintf("%v", data)
+	if len(dataStr) > 100 {
+		dataStr = dataStr[:100]
+	}
+	return fmt.Sprintf("%s:%s:%s", sessionID, messageType, dataStr)
+}
+
+// cleanupOldMessages removes old message entries to prevent memory leaks
+func (ws *WebSocketServiceImpl) cleanupOldMessages() {
+	cutoff := time.Now().Add(-5 * time.Minute) // Keep messages for 5 minutes
+	for key, timestamp := range ws.recentMessages {
+		if timestamp.Before(cutoff) {
+			delete(ws.recentMessages, key)
+		}
+	}
 }
 
 // removeConnection safely removes a specific connection

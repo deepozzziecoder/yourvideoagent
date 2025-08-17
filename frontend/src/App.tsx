@@ -4,15 +4,20 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
 // Import pages
 import DashboardPage from './pages/DashboardPage';
+import ReportsPage from './pages/ReportsPage';
 import InterviewPage from './pages/InterviewPage';
 import SettingsPage from './pages/SettingsPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
-import BotConfigurationPage from './pages/BotConfigurationPage';
+import BotsPage from './pages/BotsPage';
+import APIKeysPage from './pages/APIKeysPage';
 import { SuperAdminDashboard } from './components/admin/SuperAdminDashboard';
 import { LandingPage } from './components/LandingPage';
 import { PublicLandingPage } from './components/PublicLandingPage';
 import { AuthPage } from './components/auth/AuthPage';
+import { RegistrationFlow } from './components/auth/RegistrationFlow';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { SuperAdminRoute } from './components/SuperAdminRoute';
+import SessionDetails from './components/SessionDetails';
 import PricingPage from './pages/PricingPage';
 import BillingPage from './pages/BillingPage';
 import Layout from './components/Layout';
@@ -49,7 +54,7 @@ function App() {
                   <Route path="/" element={<PublicLandingPage />} />
                   <Route path="/landing" element={<LandingPage />} />
                   <Route path="/login" element={<AuthPage />} />
-                  <Route path="/signup" element={<AuthPage />} />
+                  <Route path="/signup" element={<RegistrationFlow />} />
                   <Route path="/pricing" element={<PricingPage />} />
                   
                   {/* Protected routes with layout */}
@@ -60,12 +65,20 @@ function App() {
                   }>
                     <Route index element={<DashboardPage />} />
                     <Route path="interviews" element={<DashboardPage />} />
-                    <Route path="reports" element={<DashboardPage />} />
+                    <Route path="session/:sessionId" element={<SessionDetails />} />
+                    <Route path="reports" element={<ReportsPage />} />
                     <Route path="settings" element={<SettingsPage />} />
-                    <Route path="bot-config" element={<BotConfigurationPage />} />
+                    <Route path="bots" element={<BotsPage />} />
+                    <Route path="bot-config" element={<BotsPage />} />
+                    <Route path="bot-management" element={<BotsPage />} />
+                    <Route path="api-keys" element={<APIKeysPage />} />
                     <Route path="billing" element={<BillingPage />} />
                     <Route path="admin" element={<AdminDashboardPage />} />
-                    <Route path="super-admin" element={<SuperAdminDashboard />} />
+                    <Route path="super-admin" element={
+                      <SuperAdminRoute>
+                        <SuperAdminDashboard />
+                      </SuperAdminRoute>
+                    } />
                   </Route>
                   <Route path="/interview/new" element={
                     <ProtectedRoute>

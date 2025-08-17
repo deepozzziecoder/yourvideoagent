@@ -51,27 +51,42 @@ const InsightItem: React.FC<InsightItemProps> = ({ insight }) => {
                 {Math.round(insight.confidence * 100)}%
               </span>
             </div>
-            <p className="text-sm text-gray-700 mb-2">{insight.description}</p>
             
-            {insight.suggestions && insight.suggestions.length > 0 && (
-              <div className="mt-2">
-                <button
-                  onClick={() => setExpanded(!expanded)}
-                  className="text-xs text-purple-600 hover:text-purple-700 font-medium"
-                >
-                  {expanded ? 'Hide' : 'Show'} suggestions ({insight.suggestions.length})
-                </button>
-                
-                {expanded && (
-                  <ul className="mt-2 space-y-1">
+            {/* Prioritize suggestions as primary content */}
+            {insight.suggestions && insight.suggestions.length > 0 ? (
+              <div className="mb-2">
+                <div className="mb-2">
+                  <h5 className="text-xs font-semibold text-purple-700 mb-1">
+                    Next Actions:
+                  </h5>
+                  <ul className="space-y-1">
                     {insight.suggestions.map((suggestion, index) => (
-                      <li key={index} className="text-xs text-gray-600 pl-2 border-l-2 border-purple-200">
-                        {suggestion}
+                      <li key={index} className="text-sm text-gray-800 pl-2 border-l-2 border-purple-300 bg-purple-25">
+                        • {suggestion}
                       </li>
                     ))}
                   </ul>
-                )}
+                </div>
+                
+                {/* Show description as secondary with expand/collapse */}
+                <div>
+                  <button
+                    onClick={() => setExpanded(!expanded)}
+                    className="text-xs text-gray-600 hover:text-gray-800 font-medium"
+                  >
+                    {expanded ? 'Hide' : 'Show'} details
+                  </button>
+                  
+                  {expanded && (
+                    <p className="text-xs text-gray-600 mt-1 bg-gray-50 p-2 rounded">
+                      {insight.description}
+                    </p>
+                  )}
+                </div>
               </div>
+            ) : (
+              /* If no suggestions, show description as primary */
+              <p className="text-sm text-gray-700 mb-2">{insight.description}</p>
             )}
           </div>
         </div>
@@ -95,8 +110,46 @@ const AIInsightsPanel: React.FC<AIInsightsPanelProps> = ({ sessionId }) => {
   
   const [filter, setFilter] = useState<string>('all');
 
-  // Combine real-time insights with server insights
-  const allInsights = [...insights, ...((serverInsights as any)?.insights || [])];
+  // Helper function to calculate similarity between two insights
+  const calculateInsightSimilarity = (insight1: AIInsightData, insight2: AIInsightData): number => {
+    const titleSimilarity = insight1.title.toLowerCase() === insight2.title.toLowerCase() ? 1 : 0;
+    const categorySimilarity = insight1.category === insight2.category ? 1 : 0;
+    const typeSimilarity = insight1.type === insight2.type ? 1 : 0;
+    
+    // Check description similarity (simple containment check)
+    const desc1 = insight1.description.toLowerCase();
+    const desc2 = insight2.description.toLowerCase();
+    const descSimilarity = desc1.includes(desc2) || desc2.includes(desc1) ? 0.8 : 0;
+    
+    // Weighted similarity
+    return (titleSimilarity * 0.4 + categorySimilarity * 0.3 + typeSimilarity * 0.2 + descSimilarity * 0.1);
+  };
+
+  // Deduplicate insights from multiple sources
+  const deduplicateInsights = (realTimeInsights: AIInsightData[], serverInsights: AIInsightData[]): AIInsightData[] => {
+    const combined = [...realTimeInsights];
+    
+    // Add server insights only if they're not duplicates
+    serverInsights.forEach(serverInsight => {
+      const isDuplicate = combined.some(insight => {
+        const similarity = calculateInsightSimilarity(insight, serverInsight);
+        return similarity > 0.8; // 80% similarity threshold
+      });
+      
+      if (!isDuplicate) {
+        combined.push(serverInsight);
+      }
+    });
+    
+    // Sort by timestamp (newest first)
+    return combined.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  };
+
+  // Combine and deduplicate insights from both sources
+  const allInsights = deduplicateInsights(
+    insights, 
+    ((serverInsights as any)?.insights || [])
+  );
   
   const filteredInsights = filter === 'all' 
     ? allInsights 

@@ -78,6 +78,31 @@ export const SuperAdminDashboard: React.FC = () => {
     );
   }
 
+  // Show error message if stats failed to load
+  if (!stats) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Unable to Load Dashboard</h2>
+            <p className="text-gray-600 mb-4">Failed to load admin statistics. This might be because:</p>
+            <ul className="list-disc list-inside text-gray-600 space-y-2">
+              <li>You don't have super admin permissions</li>
+              <li>The backend server is not running</li>
+              <li>There's a connection issue</li>
+            </ul>
+            <button
+              onClick={loadDashboardData}
+              className="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -212,8 +237,8 @@ export const SuperAdminDashboard: React.FC = () => {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Monthly Growth</span>
-                    <span className={`text-sm font-medium ${stats.growthRate >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {stats.growthRate >= 0 ? '+' : ''}{stats.growthRate.toFixed(1)}%
+                    <span className={`text-sm font-medium ${(stats.growthRate || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {(stats.growthRate || 0) >= 0 ? '+' : ''}{(stats.growthRate || 0).toFixed(1)}%
                     </span>
                   </div>
                   <div className="pt-4 border-t">
@@ -231,17 +256,17 @@ export const SuperAdminDashboard: React.FC = () => {
                     <span className="text-sm text-gray-500">Uptime</span>
                     <div className="flex items-center">
                       <div className="h-2 w-2 bg-green-400 rounded-full mr-2"></div>
-                      <span className="text-sm font-medium">{stats.systemHealth.uptime}</span>
+                      <span className="text-sm font-medium">{stats.systemHealth?.uptime || 'N/A'}</span>
                     </div>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Response Time</span>
-                    <span className="text-sm font-medium">{stats.systemHealth.responseTime}ms</span>
+                    <span className="text-sm font-medium">{stats.systemHealth?.responseTime || 0}ms</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Error Rate</span>
-                    <span className={`text-sm font-medium ${stats.systemHealth.errorRate < 1 ? 'text-green-600' : 'text-red-600'}`}>
-                      {stats.systemHealth.errorRate.toFixed(2)}%
+                    <span className={`text-sm font-medium ${(stats.systemHealth?.errorRate || 0) < 1 ? 'text-green-600' : 'text-red-600'}`}>
+                      {(stats.systemHealth?.errorRate || 0).toFixed(2)}%
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -433,15 +458,15 @@ export const SuperAdminDashboard: React.FC = () => {
                 <div className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Average Response Time</span>
-                    <span className="text-sm font-medium">{stats.systemHealth.responseTime}ms</span>
+                    <span className="text-sm font-medium">{stats.systemHealth?.responseTime || 0}ms</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Error Rate</span>
-                    <span className="text-sm font-medium">{stats.systemHealth.errorRate.toFixed(2)}%</span>
+                    <span className="text-sm font-medium">{(stats.systemHealth?.errorRate || 0).toFixed(2)}%</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Uptime</span>
-                    <span className="text-sm font-medium">{stats.systemHealth.uptime}</span>
+                    <span className="text-sm font-medium">{stats.systemHealth?.uptime || 'N/A'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Active Connections</span>

@@ -7,9 +7,9 @@ INSERT INTO interview_sessions (
     recall_bot_status, recall_bot_join_time, recall_bot_leave_time,
     transcription_provider, language_code, scheduled_start_time,
     scheduled_end_time, actual_start_time, actual_end_time,
-    status, security_token, public_access, metadata
+    status, security_token, public_access, metadata, bot_configuration_id
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24
 ) RETURNING *;
 
 -- name: GetInterviewSessionByID :one

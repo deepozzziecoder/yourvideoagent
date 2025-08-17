@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Play, Square, Mic, Settings, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Play, Square, Mic, Settings, AlertCircle, CheckCircle } from 'lucide-react';
 import { useStartRecallBot, useStopRecallBot, useBotStatus } from '../../hooks/useInterview';
 import { useInterviewStore } from '../../stores/interviewStore';
 
@@ -10,11 +10,35 @@ interface BotControlsProps {
 const BotControls: React.FC<BotControlsProps> = ({ sessionId }) => {
   const [meetingUrl, setMeetingUrl] = useState('');
   const [showUrlInput, setShowUrlInput] = useState(false);
+  const [autoStartAttempted, setAutoStartAttempted] = useState(false);
   
   const { currentSession, isRecording, setRecording } = useInterviewStore();
   const { data: botStatus } = useBotStatus(sessionId);
   const { mutate: startBot, isPending: isStarting } = useStartRecallBot();
   const { mutate: stopBot, isPending: isStopping } = useStopRecallBot();
+
+  // Auto-start bot when component mounts if meeting URL is available
+  useEffect(() => {
+    if (!autoStartAttempted && currentSession?.meeting_url && !isRecording && !isStarting) {
+      console.log('[BotControls] Auto-starting bot for session:', sessionId);
+      setAutoStartAttempted(true);
+      
+      startBot(
+        { sessionId, meetingUrl: currentSession.meeting_url },
+        {
+          onSuccess: () => {
+            console.log('[BotControls] Auto-start successful');
+            setRecording(true);
+          },
+          onError: (error) => {
+            console.error('[BotControls] Auto-start failed:', error);
+            // Don't set autoStartAttempted to false here to avoid infinite retries
+            // User can manually start if auto-start fails
+          }
+        }
+      );
+    }
+  }, [currentSession?.meeting_url, isRecording, isStarting, autoStartAttempted, sessionId, startBot, setRecording]);
 
   const handleStartRecording = () => {
     if (!meetingUrl && !currentSession?.meeting_url) {
@@ -62,6 +86,9 @@ const BotControls: React.FC<BotControlsProps> = ({ sessionId }) => {
       case 'done':
         return { status: 'completed', color: 'blue', text: 'Completed' };
       default:
+        if (autoStartAttempted && !isRecording) {
+          return { status: 'ready', color: 'blue', text: 'Ready' };
+        }
         return { status: 'disconnected', color: 'gray', text: 'Ready to Start' };
     }
   };
@@ -83,20 +110,41 @@ const BotControls: React.FC<BotControlsProps> = ({ sessionId }) => {
             <span className="text-sm font-medium text-gray-700">
               {statusInfo.text}
             </span>
+            {autoStartAttempted && currentSession?.meeting_url && (
+              <div title="Auto-start enabled">
+                <CheckCircle className="w-4 h-4 text-green-500" />
+              </div>
+            )}
           </div>
 
-          {/* Recording Controls */}
-          <div className="flex space-x-2">
-            {!isRecording ? (
-              <button
-                onClick={handleStartRecording}
-                disabled={isStarting}
-                className="btn-primary flex items-center space-x-2 disabled:opacity-50"
-              >
-                <Play className="w-4 h-4" />
-                <span>{isStarting ? 'Starting...' : 'Start Recording'}</span>
-              </button>
-            ) : (
+          {/* Recording Controls - Show manual controls only if auto-start wasn't attempted or failed */}
+          {(!autoStartAttempted || !currentSession?.meeting_url) && (
+            <div className="flex space-x-2">
+              {!isRecording ? (
+                <button
+                  onClick={handleStartRecording}
+                  disabled={isStarting}
+                  className="btn-primary flex items-center space-x-2 disabled:opacity-50"
+                >
+                  <Play className="w-4 h-4" />
+                  <span>{isStarting ? 'Starting...' : 'Start Recording'}</span>
+                </button>
+              ) : (
+                <button
+                  onClick={handleStopRecording}
+                  disabled={isStopping}
+                  className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200 flex items-center space-x-2 disabled:opacity-50"
+                >
+                  <Square className="w-4 h-4" />
+                  <span>{isStopping ? 'Stopping...' : 'Stop Recording'}</span>
+                </button>
+              )}
+            </div>
+          )}
+          
+          {/* Always show stop button when recording */}
+          {isRecording && (
+            <div className="flex space-x-2">
               <button
                 onClick={handleStopRecording}
                 disabled={isStopping}
@@ -105,8 +153,8 @@ const BotControls: React.FC<BotControlsProps> = ({ sessionId }) => {
                 <Square className="w-4 h-4" />
                 <span>{isStopping ? 'Stopping...' : 'Stop Recording'}</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Settings */}
@@ -170,6 +218,7 @@ const BotControls: React.FC<BotControlsProps> = ({ sessionId }) => {
           </div>
         </div>
       )}
+      
     </div>
   );
 };

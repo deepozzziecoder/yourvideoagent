@@ -83,9 +83,9 @@ func Load() (*Config, error) {
 		DatabaseURL: getEnv("DATABASE_URL", ""),
 
 		RecallAI: RecallAIConfig{
-			APIKey:     getEnv("RECALL_AI_API_KEY", ""),
-			BaseURL:    getEnv("RECALL_AI_BASE_URL", "https://us-west-2.recall.ai/api/v1"),
-			WebhookURL: getEnv("RECALL_AI_WEBHOOK_URL", ""),
+			APIKey:     getEnv("RECALL_API_KEY", ""),
+			BaseURL:    getEnv("RECALL_BASE_URL", "https://us-west-2.recall.ai/api/v1"),
+			WebhookURL: getEnv("RECALL_WEBHOOK_URL", ""),
 		},
 
 		AI: AIConfig{
@@ -128,10 +128,10 @@ func Load() (*Config, error) {
 
 func (c *Config) Validate() error {
 	required := map[string]string{
-		"DATABASE_URL":          c.DatabaseURL,
-		"RECALL_AI_API_KEY":     c.RecallAI.APIKey,
-		"RECALL_AI_WEBHOOK_URL": c.RecallAI.WebhookURL,
-		"GEMINI_API_KEY":        c.AI.GeminiAPIKey,
+		"DATABASE_URL":       c.DatabaseURL,
+		"RECALL_API_KEY":     c.RecallAI.APIKey,
+		"RECALL_WEBHOOK_URL": c.RecallAI.WebhookURL,
+		"GEMINI_API_KEY":     c.AI.GeminiAPIKey,
 	}
 
 	var missing []string

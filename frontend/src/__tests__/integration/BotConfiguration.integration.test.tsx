@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '../../test/test-utils'
-import BotConfigurationPage from '../../pages/BotConfigurationPage'
+import BotsPage from '../../pages/BotsPage'
 
 // Mock API responses for integration testing
 describe('Bot Configuration Integration Tests', () => {
@@ -26,7 +26,7 @@ describe('Bot Configuration Integration Tests', () => {
       status: 404
     })
 
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
 
     await waitFor(() => {
       expect(screen.getByLabelText(/bot email address/i)).toBeInTheDocument()
@@ -110,7 +110,7 @@ describe('Bot Configuration Integration Tests', () => {
       json: async () => mockConfig
     })
 
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
 
     await waitFor(() => {
       expect(screen.getByDisplayValue('testbot@company.com')).toBeInTheDocument()
@@ -158,7 +158,7 @@ describe('Bot Configuration Integration Tests', () => {
       json: async () => mockConfig
     })
 
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
 
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: /monitoring/i })).toBeInTheDocument()
@@ -219,12 +219,10 @@ describe('Bot Configuration Integration Tests', () => {
   })
 
   it('should handle API errors gracefully', async () => {
-    const user = userEvent.setup()
-
     // Mock initial load failure
     mockFetch.mockRejectedValueOnce(new Error('Network error'))
 
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
 
     await waitFor(() => {
       expect(screen.getByText(/failed to load/i)).toBeInTheDocument()
@@ -243,7 +241,7 @@ describe('Bot Configuration Integration Tests', () => {
       status: 404
     })
 
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
 
     await waitFor(() => {
       expect(screen.getByLabelText(/bot email address/i)).toBeInTheDocument()
@@ -278,7 +276,7 @@ describe('Bot Configuration Integration Tests', () => {
       json: async () => mockConfig
     })
 
-    render(<BotConfigurationPage />)
+    render(<BotsPage />)
 
     await waitFor(() => {
       expect(screen.getByDisplayValue('oldbot@company.com')).toBeInTheDocument()

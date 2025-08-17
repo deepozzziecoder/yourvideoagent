@@ -3,19 +3,23 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gorilla/mux"
 	"github.com/theeufj/yourvideoagent/internal/services"
 )
 
 type AuthHandler struct {
-	authService *services.AuthService
+	authService    *services.AuthService
+	billingService *services.BillingService
 }
 
-func NewAuthHandler(authService *services.AuthService) *AuthHandler {
+func NewAuthHandler(authService *services.AuthService, billingService *services.BillingService) *AuthHandler {
 	return &AuthHandler{
-		authService: authService,
+		authService:    authService,
+		billingService: billingService,
 	}
 }
 
@@ -31,6 +35,7 @@ func (h *AuthHandler) RegisterRoutes(router *mux.Router) {
 	auth.HandleFunc("/request-verification", h.RequestEmailVerification).Methods("POST")
 	auth.HandleFunc("/forgot-password", h.ForgotPassword).Methods("POST")
 	auth.HandleFunc("/reset-password", h.ResetPassword).Methods("POST")
+	auth.HandleFunc("/subscription-plans", h.GetSubscriptionPlans).Methods("GET")
 
 	// Protected routes (require authentication)
 	// These will be added to the protected subrouter in main server setup
@@ -38,25 +43,37 @@ func (h *AuthHandler) RegisterRoutes(router *mux.Router) {
 
 // Register handles user registration
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
+	log.Println("📋 Starting user registration process...")
+
 	var req services.RegisterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("❌ Failed to decode request body: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
+	log.Printf("📋 Registration request received for email: %s, organization: %s, plan: %s",
+		req.Email, req.OrganizationName, req.PlanSlug)
+
 	// Basic validation
 	if err := validateRegisterRequest(req); err != nil {
+		log.Printf("❌ Registration validation failed: %v", err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+
+	log.Println("✅ Registration request validation passed")
 
 	// Register user
+	log.Println("🔄 Calling auth service register...")
 	response, err := h.authService.Register(r.Context(), req)
 	if err != nil {
+		log.Printf("❌ Auth service registration failed: %v", err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
+	log.Printf("✅ User registration completed successfully for: %s", req.Email)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(response)
@@ -64,24 +81,44 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 // Login handles user authentication
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	log.Printf("🔐 Login request received from %s", r.RemoteAddr)
+
 	var req services.LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("❌ Failed to decode request body: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
+	log.Printf("📧 Login attempt for email: %s", req.Email)
+
 	// Basic validation
 	if err := validateLoginRequest(req); err != nil {
+		log.Printf("❌ Validation failed: %v", err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
+	log.Printf("✅ Request validation passed")
+
+	// Check if auth service is available
+	if h.authService == nil {
+		log.Printf("❌ Auth service is nil!")
+		http.Error(w, "Authentication service unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	log.Printf("🔄 Calling auth service login...")
+
 	// Authenticate user
 	response, err := h.authService.Login(r.Context(), req)
 	if err != nil {
+		log.Printf("❌ Auth service login failed: %v", err)
 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
 		return
 	}
+
+	log.Printf("✅ Login successful for user: %s", response.User.Email)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)
@@ -89,17 +126,35 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 // RefreshToken handles token refresh
 func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	log.Printf("🔄 Refresh token request received from %s", r.RemoteAddr)
+
 	var req struct {
 		RefreshToken string `json:"refresh_token"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("❌ Invalid refresh token request body: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
-	// TODO: Implement refresh token logic
-	http.Error(w, "Refresh token not implemented yet", http.StatusNotImplemented)
+	if req.RefreshToken == "" {
+		log.Println("❌ Missing refresh token in request")
+		http.Error(w, "Refresh token is required", http.StatusBadRequest)
+		return
+	}
+
+	log.Println("🔄 Calling auth service refresh token...")
+	response, err := h.authService.RefreshToken(r.Context(), req.RefreshToken)
+	if err != nil {
+		log.Printf("❌ Refresh token failed: %v", err)
+		http.Error(w, "Invalid refresh token", http.StatusUnauthorized)
+		return
+	}
+
+	log.Printf("✅ Token refreshed successfully for user: %s", response.User.Email)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
 }
 
 // VerifyEmail handles email verification
@@ -258,9 +313,52 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "Change password not implemented yet", http.StatusNotImplemented)
 }
 
+// GetSubscriptionPlans returns available subscription plans for registration
+func (h *AuthHandler) GetSubscriptionPlans(w http.ResponseWriter, r *http.Request) {
+	plans, err := h.billingService.GetSubscriptionPlans(r.Context())
+	if err != nil {
+		http.Error(w, "Failed to get subscription plans", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(plans)
+}
+
 // Logout handles user logout
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
-	// TODO: Implement logout (invalidate tokens)
+	// Get the authorization header
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" {
+		// Even if no token, logout is successful (client-side cleanup)
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(map[string]string{
+			"message": "Logged out successfully",
+		})
+		return
+	}
+
+	// Extract token from "Bearer <token>" format
+	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+	if tokenString == authHeader {
+		// Invalid format, but still allow logout
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(map[string]string{
+			"message": "Logged out successfully",
+		})
+		return
+	}
+
+	// TODO: In a production system, you might want to:
+	// 1. Add the token to a blacklist/revocation list
+	// 2. Store revoked tokens in Redis with TTL matching token expiry
+	// 3. Check blacklist during token validation in middleware
+	//
+	// For now, since JWTs are stateless, we rely on client-side token removal
+	// and short token expiry times for security
+
+	log.Printf("User logged out with token: %s...", tokenString[:min(len(tokenString), 10)])
+
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]string{
 		"message": "Logged out successfully",
@@ -269,19 +367,68 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 
 // Validation functions
 func validateRegisterRequest(req services.RegisterRequest) error {
+	log.Printf("🔍 Validating registration request...")
+	log.Printf("📋 Request details: Email=%s, OrgName=%s, PlanSlug=%s, BillingCycle=%s, PaymentMethodID=%s",
+		req.Email, req.OrganizationName, req.PlanSlug, req.BillingCycle, req.PaymentMethodID)
+	log.Printf("📍 Billing Address: Line1=%s, City=%s, State=%s, PostalCode=%s, Country=%s",
+		req.BillingAddress.Line1, req.BillingAddress.City, req.BillingAddress.State,
+		req.BillingAddress.PostalCode, req.BillingAddress.Country)
+
 	if req.Email == "" {
+		log.Println("❌ Validation failed: email is required")
 		return fmt.Errorf("email is required")
 	}
 	if req.Password == "" {
+		log.Println("❌ Validation failed: password is required")
 		return fmt.Errorf("password is required")
 	}
 	if len(req.Password) < 8 {
+		log.Printf("❌ Validation failed: password must be at least 8 characters (got %d)", len(req.Password))
 		return fmt.Errorf("password must be at least 8 characters")
 	}
-	if req.Name == "" {
-		return fmt.Errorf("name is required")
+	if req.OrganizationName == "" {
+		log.Println("❌ Validation failed: organization name is required")
+		return fmt.Errorf("organization name is required")
+	}
+	if req.PlanSlug == "" {
+		log.Println("❌ Validation failed: subscription plan is required")
+		return fmt.Errorf("subscription plan is required")
+	}
+	if req.BillingCycle == "" {
+		log.Println("❌ Validation failed: billing cycle is required")
+		return fmt.Errorf("billing cycle is required")
+	}
+	if req.BillingCycle != "monthly" && req.BillingCycle != "yearly" {
+		log.Printf("❌ Validation failed: billing cycle must be 'monthly' or 'yearly' (got %s)", req.BillingCycle)
+		return fmt.Errorf("billing cycle must be 'monthly' or 'yearly'")
+	}
+	if req.PaymentMethodID == "" {
+		log.Println("❌ Validation failed: payment method is required")
+		return fmt.Errorf("payment method is required")
+	}
+	// Validate billing address
+	if req.BillingAddress.Line1 == "" {
+		log.Println("❌ Validation failed: billing address line 1 is required")
+		return fmt.Errorf("billing address line 1 is required")
+	}
+	if req.BillingAddress.City == "" {
+		log.Println("❌ Validation failed: billing address city is required")
+		return fmt.Errorf("billing address city is required")
+	}
+	if req.BillingAddress.State == "" {
+		log.Println("❌ Validation failed: billing address state is required")
+		return fmt.Errorf("billing address state is required")
+	}
+	if req.BillingAddress.PostalCode == "" {
+		log.Println("❌ Validation failed: billing address postal code is required")
+		return fmt.Errorf("billing address postal code is required")
+	}
+	if req.BillingAddress.Country == "" {
+		log.Println("❌ Validation failed: billing address country is required")
+		return fmt.Errorf("billing address country is required")
 	}
 	// TODO: Add email format validation
+	log.Println("✅ Registration request validation completed successfully")
 	return nil
 }
 

@@ -16,6 +16,9 @@ const TranscriptItem: React.FC<TranscriptItemProps> = ({ transcript, isLatest })
     ? 'text-yellow-600' 
     : 'text-red-600';
 
+  // Get the text content, handling both field names
+  const textContent = transcript.text || transcript.content || '';
+
   return (
     <div className={`transcript-bubble ${isLatest && !transcript.is_final ? 'typing-indicator' : ''}`}>
       <div className="flex items-start justify-between">
@@ -33,8 +36,13 @@ const TranscriptItem: React.FC<TranscriptItemProps> = ({ transcript, isLatest })
             {!transcript.is_final && (
               <span className="text-xs text-blue-600 font-medium">Live</span>
             )}
+            {transcript.transcript_id && (
+              <span className="text-xs text-gray-400">
+                #{transcript.sequence_number || 'N/A'}
+              </span>
+            )}
           </div>
-          <p className="text-gray-800">{transcript.text}</p>
+          <p className="text-gray-800">{textContent}</p>
           {!transcript.is_final && isLatest && (
             <div className="flex space-x-1 mt-2">
               <div className="w-2 h-2 bg-primary-600 rounded-full animate-pulse"></div>
@@ -72,7 +80,7 @@ const TranscriptPanel: React.FC = () => {
   const downloadTranscript = () => {
     const finalTranscripts = transcripts.filter(t => t.is_final);
     const content = finalTranscripts
-      .map(t => `[${format(new Date(t.timestamp), 'HH:mm:ss')}] ${t.speaker}: ${t.text}`)
+      .map(t => `[${format(new Date(t.timestamp), 'HH:mm:ss')}] ${t.speaker}: ${t.text || t.content || ''}`)
       .join('\n');
     
     const blob = new Blob([content], { type: 'text/plain' });
@@ -89,7 +97,7 @@ const TranscriptPanel: React.FC = () => {
   const copyTranscript = () => {
     const finalTranscripts = transcripts.filter(t => t.is_final);
     const content = finalTranscripts
-      .map(t => `[${format(new Date(t.timestamp), 'HH:mm:ss')}] ${t.speaker}: ${t.text}`)
+      .map(t => `[${format(new Date(t.timestamp), 'HH:mm:ss')}] ${t.speaker}: ${t.text || t.content || ''}`)
       .join('\n');
     
     navigator.clipboard.writeText(content);

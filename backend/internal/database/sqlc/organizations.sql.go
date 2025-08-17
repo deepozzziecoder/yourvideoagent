@@ -31,7 +31,7 @@ INSERT INTO organizations (
     is_active, trial_ends_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
-) RETURNING id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at
+) RETURNING id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at, interview_credits, bonus_credits, credits_reset_date, subscription_status, stripe_customer_id, stripe_subscription_id, billing_email, api_enabled, max_api_keys, api_rate_limit_multiplier, bot_email_enabled, max_bot_configurations
 `
 
 type CreateOrganizationParams struct {
@@ -90,6 +90,18 @@ func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganization
 		&i.TrialEndsAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.InterviewCredits,
+		&i.BonusCredits,
+		&i.CreditsResetDate,
+		&i.SubscriptionStatus,
+		&i.StripeCustomerID,
+		&i.StripeSubscriptionID,
+		&i.BillingEmail,
+		&i.ApiEnabled,
+		&i.MaxApiKeys,
+		&i.ApiRateLimitMultiplier,
+		&i.BotEmailEnabled,
+		&i.MaxBotConfigurations,
 	)
 	return i, err
 }
@@ -105,7 +117,7 @@ func (q *Queries) DeleteOrganization(ctx context.Context, id pgtype.UUID) error 
 }
 
 const getActiveOrganizations = `-- name: GetActiveOrganizations :many
-SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at FROM organizations
+SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at, interview_credits, bonus_credits, credits_reset_date, subscription_status, stripe_customer_id, stripe_subscription_id, billing_email, api_enabled, max_api_keys, api_rate_limit_multiplier, bot_email_enabled, max_bot_configurations FROM organizations
 WHERE is_active = TRUE
 ORDER BY created_at DESC
 `
@@ -137,6 +149,18 @@ func (q *Queries) GetActiveOrganizations(ctx context.Context) ([]Organization, e
 			&i.TrialEndsAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.InterviewCredits,
+			&i.BonusCredits,
+			&i.CreditsResetDate,
+			&i.SubscriptionStatus,
+			&i.StripeCustomerID,
+			&i.StripeSubscriptionID,
+			&i.BillingEmail,
+			&i.ApiEnabled,
+			&i.MaxApiKeys,
+			&i.ApiRateLimitMultiplier,
+			&i.BotEmailEnabled,
+			&i.MaxBotConfigurations,
 		); err != nil {
 			return nil, err
 		}
@@ -149,7 +173,7 @@ func (q *Queries) GetActiveOrganizations(ctx context.Context) ([]Organization, e
 }
 
 const getOrganizationByDomain = `-- name: GetOrganizationByDomain :one
-SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at FROM get_organization_by_domain($1)
+SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at, interview_credits, bonus_credits, credits_reset_date, subscription_status, stripe_customer_id, stripe_subscription_id, billing_email, api_enabled, max_api_keys, api_rate_limit_multiplier, bot_email_enabled, max_bot_configurations FROM get_organization_by_domain($1)
 `
 
 func (q *Queries) GetOrganizationByDomain(ctx context.Context, domainInput string) (Organization, error) {
@@ -173,12 +197,24 @@ func (q *Queries) GetOrganizationByDomain(ctx context.Context, domainInput strin
 		&i.TrialEndsAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.InterviewCredits,
+		&i.BonusCredits,
+		&i.CreditsResetDate,
+		&i.SubscriptionStatus,
+		&i.StripeCustomerID,
+		&i.StripeSubscriptionID,
+		&i.BillingEmail,
+		&i.ApiEnabled,
+		&i.MaxApiKeys,
+		&i.ApiRateLimitMultiplier,
+		&i.BotEmailEnabled,
+		&i.MaxBotConfigurations,
 	)
 	return i, err
 }
 
 const getOrganizationByID = `-- name: GetOrganizationByID :one
-SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at FROM organizations
+SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at, interview_credits, bonus_credits, credits_reset_date, subscription_status, stripe_customer_id, stripe_subscription_id, billing_email, api_enabled, max_api_keys, api_rate_limit_multiplier, bot_email_enabled, max_bot_configurations FROM organizations
 WHERE id = $1
 `
 
@@ -203,12 +239,24 @@ func (q *Queries) GetOrganizationByID(ctx context.Context, id pgtype.UUID) (Orga
 		&i.TrialEndsAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.InterviewCredits,
+		&i.BonusCredits,
+		&i.CreditsResetDate,
+		&i.SubscriptionStatus,
+		&i.StripeCustomerID,
+		&i.StripeSubscriptionID,
+		&i.BillingEmail,
+		&i.ApiEnabled,
+		&i.MaxApiKeys,
+		&i.ApiRateLimitMultiplier,
+		&i.BotEmailEnabled,
+		&i.MaxBotConfigurations,
 	)
 	return i, err
 }
 
 const getOrganizationBySlug = `-- name: GetOrganizationBySlug :one
-SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at FROM organizations
+SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at, interview_credits, bonus_credits, credits_reset_date, subscription_status, stripe_customer_id, stripe_subscription_id, billing_email, api_enabled, max_api_keys, api_rate_limit_multiplier, bot_email_enabled, max_bot_configurations FROM organizations
 WHERE slug = $1 AND is_active = TRUE
 `
 
@@ -233,6 +281,18 @@ func (q *Queries) GetOrganizationBySlug(ctx context.Context, slug string) (Organ
 		&i.TrialEndsAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.InterviewCredits,
+		&i.BonusCredits,
+		&i.CreditsResetDate,
+		&i.SubscriptionStatus,
+		&i.StripeCustomerID,
+		&i.StripeSubscriptionID,
+		&i.BillingEmail,
+		&i.ApiEnabled,
+		&i.MaxApiKeys,
+		&i.ApiRateLimitMultiplier,
+		&i.BotEmailEnabled,
+		&i.MaxBotConfigurations,
 	)
 	return i, err
 }
@@ -249,7 +309,7 @@ func (q *Queries) IncrementOrganizationInterviewCount(ctx context.Context, orgID
 }
 
 const listOrganizations = `-- name: ListOrganizations :many
-SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at FROM organizations
+SELECT id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at, interview_credits, bonus_credits, credits_reset_date, subscription_status, stripe_customer_id, stripe_subscription_id, billing_email, api_enabled, max_api_keys, api_rate_limit_multiplier, bot_email_enabled, max_bot_configurations FROM organizations
 ORDER BY created_at DESC
 LIMIT $1 OFFSET $2
 `
@@ -286,6 +346,18 @@ func (q *Queries) ListOrganizations(ctx context.Context, arg ListOrganizationsPa
 			&i.TrialEndsAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.InterviewCredits,
+			&i.BonusCredits,
+			&i.CreditsResetDate,
+			&i.SubscriptionStatus,
+			&i.StripeCustomerID,
+			&i.StripeSubscriptionID,
+			&i.BillingEmail,
+			&i.ApiEnabled,
+			&i.MaxApiKeys,
+			&i.ApiRateLimitMultiplier,
+			&i.BotEmailEnabled,
+			&i.MaxBotConfigurations,
 		); err != nil {
 			return nil, err
 		}
@@ -315,7 +387,7 @@ UPDATE organizations SET
     trial_ends_at = $15,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at
+RETURNING id, name, slug, domain, subdomain, brand_name, logo_url, primary_color, secondary_color, custom_css, plan_type, max_monthly_interviews, interviews_used_this_month, is_active, trial_ends_at, created_at, updated_at, interview_credits, bonus_credits, credits_reset_date, subscription_status, stripe_customer_id, stripe_subscription_id, billing_email, api_enabled, max_api_keys, api_rate_limit_multiplier, bot_email_enabled, max_bot_configurations
 `
 
 type UpdateOrganizationParams struct {
@@ -373,6 +445,18 @@ func (q *Queries) UpdateOrganization(ctx context.Context, arg UpdateOrganization
 		&i.TrialEndsAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.InterviewCredits,
+		&i.BonusCredits,
+		&i.CreditsResetDate,
+		&i.SubscriptionStatus,
+		&i.StripeCustomerID,
+		&i.StripeSubscriptionID,
+		&i.BillingEmail,
+		&i.ApiEnabled,
+		&i.MaxApiKeys,
+		&i.ApiRateLimitMultiplier,
+		&i.BotEmailEnabled,
+		&i.MaxBotConfigurations,
 	)
 	return i, err
 }

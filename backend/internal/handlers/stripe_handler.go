@@ -50,92 +50,32 @@ func (sh *StripeHandler) GetPlans(w http.ResponseWriter, r *http.Request) {
 		{
 			ID:            "starter",
 			Name:          "Starter",
-			Price:         2900, // $29.00
+			Price:         7500, // $75.00
 			Interval:      "month",
-			StripePriceID: "price_starter_monthly", // Replace with actual Stripe price ID
+			StripePriceID: "price_1Rvsq4E0n991lkICx8pZhedG", // Real Stripe price ID
 			Features: []string{
 				"Up to 50 sessions per month",
 				"Basic AI analysis",
 				"Email support",
 				"Standard integrations",
+				"Up to 2 bots",
 			},
 		},
 		{
 			ID:            "professional",
 			Name:          "Professional",
-			Price:         9900, // $99.00
+			Price:         19900, // $199.00
 			Interval:      "month",
-			StripePriceID: "price_professional_monthly", // Replace with actual Stripe price ID
+			StripePriceID: "price_1RvsqUE0n991lkIC4Q576ys2", // Real Stripe price ID
 			Features: []string{
-				"Up to 500 sessions per month",
-				"Advanced AI analysis",
+				"Up to 250 sessions per month",
+				"Advanced AI analysis with real-time insights",
 				"Priority support",
 				"Custom integrations",
 				"Team management",
 				"Advanced reporting",
-			},
-		},
-		{
-			ID:            "enterprise",
-			Name:          "Enterprise",
-			Price:         29900, // $299.00
-			Interval:      "month",
-			StripePriceID: "price_enterprise_monthly", // Replace with actual Stripe price ID
-			Features: []string{
-				"Unlimited sessions",
-				"Enterprise AI features",
-				"24/7 phone support",
-				"Custom integrations",
-				"White-label solution",
-				"Advanced analytics",
-				"SLA guarantee",
-				"Dedicated success manager",
-			},
-		},
-		// Annual plans with 20% discount
-		{
-			ID:            "starter-annual",
-			Name:          "Starter",
-			Price:         27840, // $278.40 (20% off annual)
-			Interval:      "year",
-			StripePriceID: "price_starter_annual", // Replace with actual Stripe price ID
-			Features: []string{
-				"Up to 50 sessions per month",
-				"Basic AI analysis",
-				"Email support",
-				"Standard integrations",
-			},
-		},
-		{
-			ID:            "professional-annual",
-			Name:          "Professional",
-			Price:         95040, // $950.40 (20% off annual)
-			Interval:      "year",
-			StripePriceID: "price_professional_annual", // Replace with actual Stripe price ID
-			Features: []string{
-				"Up to 500 sessions per month",
-				"Advanced AI analysis",
-				"Priority support",
-				"Custom integrations",
-				"Team management",
-				"Advanced reporting",
-			},
-		},
-		{
-			ID:            "enterprise-annual",
-			Name:          "Enterprise",
-			Price:         287040, // $2,870.40 (20% off annual)
-			Interval:      "year",
-			StripePriceID: "price_enterprise_annual", // Replace with actual Stripe price ID
-			Features: []string{
-				"Unlimited sessions",
-				"Enterprise AI features",
-				"24/7 phone support",
-				"Custom integrations",
-				"White-label solution",
-				"Advanced analytics",
-				"SLA guarantee",
-				"Dedicated success manager",
+				"Unlimited bots",
+				"Real-time meeting intelligence",
 			},
 		},
 	}
@@ -491,17 +431,50 @@ func (sh *StripeHandler) handleSubscriptionCreated(event stripe.Event) {
 		return
 	}
 
-	// Extract plan info
+	// Extract plan info and determine plan type and limits
 	planName := "Unknown Plan"
+	planType := "starter"
+	maxBots := 2
 	amount := "$0.00"
+
 	if len(subscription.Items.Data) > 0 {
 		item := subscription.Items.Data[0]
 		if item.Price != nil {
+			priceID := item.Price.ID
 			planName = item.Price.Nickname
 			if planName == "" {
 				planName = item.Price.ID
 			}
 			amount = formatAmount(item.Price.UnitAmount, string(item.Price.Currency))
+
+			// Determine plan type and limits based on price ID
+			switch priceID {
+			case "price_1Rvsq4E0n991lkICx8pZhedG": // Starter
+				planType = "starter"
+				maxBots = 2
+			case "price_1RvsqUE0n991lkIC4Q576ys2": // Professional
+				planType = "professional"
+				maxBots = -1 // Unlimited
+			default:
+				log.Printf("Unknown price ID: %s", priceID)
+			}
+		}
+	}
+
+	// Update organization with plan type and bot limits
+	if customer.Metadata != nil && customer.Metadata["user_id"] != "" {
+		if sh.billingService != nil {
+			ctx := context.Background()
+			userID, err := uuid.Parse(customer.Metadata["user_id"])
+			if err != nil {
+				log.Printf("Invalid user ID in customer metadata: %v", err)
+			} else {
+				// Update organization plan type and limits
+				err = sh.billingService.UpdateOrganizationPlan(ctx, userID, planType, maxBots, subscription.Customer.ID, subscription.ID)
+				if err != nil {
+					log.Printf("Failed to update organization plan: %v", err)
+				}
+			}
 		}
 	}
 
