@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Allow: /landing
+Allow: /pricing
+Allow: /login
+Allow: /signup
+Allow: /privacy
+Allow: /terms
+Allow: /docs/
+
+# Disallow private/protected routes
+Disallow: /dashboard
+Disallow: /interview
+Disallow: /admin
+Disallow: /super-admin
+Disallow: /reset-password
+
+# Sitemap location
+Sitemap: https://yourvideoagent.com/sitemap.xml
+
+# Crawl delay (optional - helps prevent overloading server)
+Crawl-delay: 1

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YourVideoAgent - AI Meeting Intelligence Demo</title>
+    <meta name="description" content="Experience real-time AI-powered meeting intelligence with YourVideoAgent. Watch live transcription and AI insights for interviews, sales calls, support, and team meetings.">
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="css/demo.css">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%236366f1'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-size='40' fill='white' font-family='system-ui'>YVA</text></svg>">
+</head>
+<body>
+    <!-- Mode toggle button (invisible until hovered) -->
+    <button id="mode-toggle" class="mode-toggle" title="Switch demo mode" aria-label="Switch demo mode">
+        <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+        </svg>
+    </button>
+    
+    <div class="container">
+        <!-- Session Header -->
+        <div class="card">
+            <div class="card-header">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center gap-3">
+                        <span id="session-type-badge" class="badge badge-primary">INTERVIEW</span>
+                        <h1 id="session-title" class="text-lg font-semibold text-gray-900 m-0">Interview Session</h1>
+                    </div>
+                    
+                    <div class="flex items-center gap-4 text-sm">
+                        <div class="status-indicator">
+                            <span id="bot-status-indicator" class="status-dot active"></span>
+                            <span id="bot-status-text" class="font-medium">Recording</span>
+                        </div>
+                        
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span id="duration" class="font-medium text-gray-700">00:00</span>
+                        </div>
+                        
+                        <span id="session-status" class="badge badge-success">live</span>
+                    </div>
+                </div>
+
+                <!-- Participant Info -->
+                <div class="mt-3 pt-3 border-t border-gray-200">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+                        <div>
+                            <span class="text-gray-500">Participant:</span>
+                            <span id="participant-name" class="font-medium ml-1">Sarah Johnson</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-500">Email:</span>
+                            <span id="participant-email" class="font-medium ml-1">sarah.johnson@email.com</span>
+                        </div>
+                        <div>
+                            <span id="role-label" class="text-gray-500">Position:</span>
+                            <span id="role-value" class="font-medium ml-1">Senior Frontend Developer</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bot Controls -->
+        <div class="card">
+            <div class="card-body">
+                <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <div class="flex items-center justify-between flex-wrap gap-3">
+                        <div class="flex items-center gap-2">
+                            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                            <span class="text-green-800 font-medium text-sm">AI Bot Active - Real-time analysis in progress</span>
+                        </div>
+                        
+                        <button id="stop-btn" class="btn btn-danger">
+                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10h6v4H9z"></path>
+                            </svg>
+                            Stop Recording
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+            <!-- Transcript Panel -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="text-lg font-semibold text-gray-900 m-0">Live Transcript</h2>
+                    <p class="text-sm text-gray-600 mt-1">Real-time conversation transcription</p>
+                </div>
+                <div class="card-body p-0">
+                    <div id="transcript-container" class="transcript-container scrollbar-thin">
+                        <!-- Transcripts will be added here dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Insights Panel -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-900 m-0">AI Insights</h2>
+                            <p class="text-sm text-gray-600 mt-1">Real-time analysis and coaching</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Filter Tabs -->
+                    <div id="filter-tabs" class="filter-tabs mt-3">
+                        <!-- Filter tabs will be generated dynamically -->
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="insights-container" class="insights-container scrollbar-thin">
+                        <div class="empty-state">
+                            <svg class="empty-state-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                            </svg>
+                            <p>AI insights will appear here as the conversation progresses...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Info -->
+        <div class="card">
+            <div class="card-body">
+                <div class="text-center text-sm text-gray-600">
+                    <p class="mb-2">
+                        <strong>Demo Mode:</strong> This is a simulated demo showing real-time AI analysis capabilities.
+                        <span class="hidden md:inline">Click the refresh icon (top-right) to cycle through different meeting types.</span>
+                    </p>
+                    <p class="text-xs text-gray-500">
+                        Ready to experience this for real? 
+                        <a href="/" class="text-blue-600 hover:text-blue-800 font-medium">Start your free trial</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/utils.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+    
+    <!-- Performance optimization -->
+    <script>
+        // Preload critical resources
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'script';
+        link.href = 'js/app.js';
+        document.head.appendChild(link);
+    </script>
+</body>
+</html>

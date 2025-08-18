@@ -20,14 +20,14 @@ const TranscriptItem: React.FC<TranscriptItemProps> = ({ transcript, isLatest })
   const textContent = transcript.text || transcript.content || '';
 
   return (
-    <div className={`transcript-bubble ${isLatest && !transcript.is_final ? 'typing-indicator' : ''}`}>
+    <div className={`bg-white rounded-lg p-3 mb-3 shadow-sm border border-gray-200 ${isLatest && !transcript.is_final ? 'border-blue-500' : ''}`}>
       <div className="flex items-start justify-between">
         <div className="flex-1">
-          <div className="flex items-center space-x-2 mb-2">
+          <div className="flex items-center space-x-2 mb-2 flex-wrap">
             <span className="text-sm font-medium text-gray-900">
               {transcript.speaker}
             </span>
-            <span className={`text-xs ${confidenceColor}`}>
+            <span className={`text-xs font-medium ${confidenceColor}`}>
               {Math.round(transcript.confidence * 100)}%
             </span>
             <span className="text-xs text-gray-500">
@@ -36,23 +36,18 @@ const TranscriptItem: React.FC<TranscriptItemProps> = ({ transcript, isLatest })
             {!transcript.is_final && (
               <span className="text-xs text-blue-600 font-medium">Live</span>
             )}
-            {transcript.transcript_id && (
-              <span className="text-xs text-gray-400">
-                #{transcript.sequence_number || 'N/A'}
-              </span>
-            )}
           </div>
-          <p className="text-gray-800">{textContent}</p>
+          <p className="text-gray-800 line-height-1-5">{textContent}</p>
           {!transcript.is_final && isLatest && (
             <div className="flex space-x-1 mt-2">
-              <div className="w-2 h-2 bg-primary-600 rounded-full animate-pulse"></div>
-              <div className="w-2 h-2 bg-primary-600 rounded-full animate-pulse" style={{animationDelay: '0.2s'}}></div>
-              <div className="w-2 h-2 bg-primary-600 rounded-full animate-pulse" style={{animationDelay: '0.4s'}}></div>
+              <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse"></div>
+              <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse" style={{animationDelay: '0.2s'}}></div>
+              <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse" style={{animationDelay: '0.4s'}}></div>
             </div>
           )}
         </div>
         {transcript.is_final && (
-          <button className="ml-2 p-1 text-gray-400 hover:text-gray-600">
+          <button className="ml-2 p-1 text-gray-400 hover:text-gray-600 transition-colors">
             <Volume2 className="w-4 h-4" />
           </button>
         )}
@@ -105,40 +100,44 @@ const TranscriptPanel: React.FC = () => {
   };
 
   return (
-    <div className="card h-[600px] flex flex-col">
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 h-[500px] md:h-[600px] flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center space-x-2">
-          <h3 className="text-lg font-semibold text-gray-900">Transcript</h3>
-          {isRecording && (
-            <div className="flex items-center space-x-1">
-              <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-              <span className="text-sm text-red-600">Recording</span>
-            </div>
-          )}
-        </div>
-        <div className="flex space-x-2">
-          <button
-            onClick={copyTranscript}
-            className="p-2 text-gray-400 hover:text-gray-600"
-            title="Copy transcript"
-          >
-            <Copy className="w-4 h-4" />
-          </button>
-          <button
-            onClick={downloadTranscript}
-            className="p-2 text-gray-400 hover:text-gray-600"
-            title="Download transcript"
-          >
-            <Download className="w-4 h-4" />
-          </button>
+      <div className="p-4 border-b border-gray-200 bg-gray-50">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900 m-0">Live Transcript</h3>
+            <p className="text-sm text-gray-600 mt-1">Real-time conversation transcription</p>
+          </div>
+          <div className="flex items-center space-x-2">
+            {isRecording && (
+              <div className="flex items-center space-x-1">
+                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                <span className="text-sm text-red-600 font-medium">Recording</span>
+              </div>
+            )}
+            <button
+              onClick={copyTranscript}
+              className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+              title="Copy transcript"
+            >
+              <Copy className="w-4 h-4" />
+            </button>
+            <button
+              onClick={downloadTranscript}
+              className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+              title="Download transcript"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Transcript Content */}
       <div 
         ref={scrollRef}
-        className="flex-1 overflow-y-auto space-y-3 p-2 scrollbar-thin"
+        className="flex-1 overflow-y-auto p-4 bg-gray-50"
+        style={{scrollbarWidth: 'thin'}}
       >
         {filteredTranscripts.length === 0 ? (
           <div className="flex items-center justify-center h-full text-gray-500">
@@ -150,13 +149,15 @@ const TranscriptPanel: React.FC = () => {
             </div>
           </div>
         ) : (
-          filteredTranscripts.map((transcript, index) => (
-            <TranscriptItem
-              key={transcript.id}
-              transcript={transcript}
-              isLatest={index === filteredTranscripts.length - 1}
-            />
-          ))
+          <div className="space-y-3">
+            {filteredTranscripts.map((transcript, index) => (
+              <TranscriptItem
+                key={transcript.id}
+                transcript={transcript}
+                isLatest={index === filteredTranscripts.length - 1}
+              />
+            ))}
+          </div>
         )}
       </div>
     </div>

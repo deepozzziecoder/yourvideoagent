@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CreditCard, Clock, TrendingUp, Package } from 'lucide-react';
+import { useApiClient } from '../services/apiClient';
 
 interface SubscriptionPlan {
   id: string;
@@ -10,6 +11,7 @@ interface SubscriptionPlan {
   monthly_interview_credits: number;
   features: string[];
   is_featured: boolean;
+  stripe_monthly_price_id?: string;
 }
 
 interface CreditPackage {
@@ -20,6 +22,7 @@ interface CreditPackage {
   credits_amount: number;
   price_cents: number;
   popular: boolean;
+  stripe_price_id?: string;
 }
 
 interface OrganizationCredits {
@@ -46,7 +49,9 @@ const BillingPage: React.FC = () => {
   const [creditPackages, setCreditPackages] = useState<CreditPackage[]>([]);
   const [transactions, setTransactions] = useState<CreditTransaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [switching, setSwitching] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'plans' | 'credits' | 'history'>('overview');
+  const apiClient = useApiClient();
 
   useEffect(() => {
     fetchBillingData();
@@ -92,6 +97,69 @@ const BillingPage: React.FC = () => {
       month: 'long',
       day: 'numeric',
     });
+  };
+
+  const handlePlanSwitch = async (plan: SubscriptionPlan) => {
+    if (!plan.stripe_monthly_price_id) {
+      alert('This plan is not available for switching at the moment.');
+      return;
+    }
+
+    if (credits?.plan_type === plan.slug) {
+      return; // Already on this plan
+    }
+
+    try {
+      setSwitching(plan.id);
+
+      // Create Stripe checkout session for plan switching
+      const response = await apiClient.post<{ url: string }>('/stripe/checkout-session', {
+        priceId: plan.stripe_monthly_price_id,
+        successUrl: `${window.location.origin}/billing?switched=true`,
+        cancelUrl: `${window.location.origin}/billing`
+      });
+
+      // Redirect to Stripe checkout
+      if (response.url) {
+        window.location.href = response.url;
+      }
+    } catch (error) {
+      console.error('Failed to create checkout session:', error);
+      alert('Failed to switch plans. Please try again.');
+    } finally {
+      setSwitching(null);
+    }
+  };
+
+  const handleCreditPackagePurchase = async (pkg: CreditPackage) => {
+    try {
+      setSwitching(pkg.id);
+
+      // For starter pack, handle specially if needed
+      const priceId = pkg.slug === 'trial' ? 'price_1Rx6sBENIiMIEcZBl6uTFAab' : pkg.stripe_price_id;
+      
+      if (!priceId) {
+        alert('This credit package is not available for purchase at the moment.');
+        return;
+      }
+
+      // Create Stripe checkout session for credit purchase
+      const response = await apiClient.post<{ url: string }>('/stripe/checkout-session', {
+        priceId: priceId,
+        successUrl: `${window.location.origin}/billing?credits=true`,
+        cancelUrl: `${window.location.origin}/billing`
+      });
+
+      // Redirect to Stripe checkout
+      if (response.url) {
+        window.location.href = response.url;
+      }
+    } catch (error) {
+      console.error('Failed to create checkout session:', error);
+      alert('Failed to purchase credits. Please try again.');
+    } finally {
+      setSwitching(null);
+    }
   };
 
   if (loading) {
@@ -257,13 +325,21 @@ const BillingPage: React.FC = () => {
                     ))}
                   </ul>
                   <button
+                    onClick={() => handlePlanSwitch(plan)}
+                    disabled={credits?.plan_type === plan.slug || switching === plan.id}
                     className={`mt-8 w-full py-3 px-4 rounded-md font-medium text-white ${
-                      plan.is_featured
-                        ? 'bg-blue-600 hover:bg-blue-700'
-                        : 'bg-gray-800 hover:bg-gray-900'
+                      credits?.plan_type === plan.slug 
+                        ? 'bg-gray-400 cursor-not-allowed'
+                        : plan.is_featured
+                        ? 'bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400'
+                        : 'bg-gray-800 hover:bg-gray-900 disabled:bg-gray-600'
                     }`}
                   >
-                    {credits?.plan_type === plan.slug ? 'Current Plan' : 'Select Plan'}
+                    {switching === plan.id 
+                      ? 'Processing...'
+                      : credits?.plan_type === plan.slug 
+                      ? 'Current Plan' 
+                      : 'Switch to This Plan'}
                   </button>
                 </div>
               </div>
@@ -297,13 +373,15 @@ const BillingPage: React.FC = () => {
                   </p>
                   <p className="text-sm text-gray-600 mt-3">{pkg.description}</p>
                   <button
+                    onClick={() => handleCreditPackagePurchase(pkg)}
+                    disabled={switching === pkg.id}
                     className={`mt-6 w-full py-2 px-4 rounded-md font-medium text-white ${
                       pkg.popular
-                        ? 'bg-blue-600 hover:bg-blue-700'
-                        : 'bg-gray-800 hover:bg-gray-900'
+                        ? 'bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400'
+                        : 'bg-gray-800 hover:bg-gray-900 disabled:bg-gray-600'
                     }`}
                   >
-                    Purchase Credits
+                    {switching === pkg.id ? 'Processing...' : 'Purchase Credits'}
                   </button>
                 </div>
               </div>

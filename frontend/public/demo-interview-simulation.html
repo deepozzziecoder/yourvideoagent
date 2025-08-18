@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YourVideoAgent - Live Interview Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .card {
+            background: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e5e7eb;
+            padding: 1.5rem;
+        }
+        .btn-primary {
+            background-color: #2563eb;
+            color: white;
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+        }
+        .btn-primary:hover {
+            background-color: #1d4ed8;
+        }
+        .btn-secondary {
+            background-color: #e5e7eb;
+            color: #1f2937;
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+        }
+        .btn-secondary:hover {
+            background-color: #d1d5db;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.125rem 0.625rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        .badge-success {
+            background-color: #dcfce7;
+            color: #166534;
+        }
+        .badge-warning {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+        .transcript-bubble {
+            background-color: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1rem;
+        }
+        .ai-insight {
+            padding: 1rem;
+            border-radius: 0.5rem;
+            border-left-width: 4px;
+        }
+        .typing-indicator {
+            background-color: #dbeafe;
+            border-color: #bfdbfe;
+        }
+        .animate-pulse-slow {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        .scrollbar-thin {
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e0 #f7fafc;
+        }
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: #f7fafc;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #cbd5e0;
+            border-radius: 3px;
+        }
+        .mode-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            opacity: 0;
+            z-index: 1000;
+        }
+        .mode-toggle:hover {
+            opacity: 0.1;
+            background: #f3f4f6;
+            border-radius: 50%;
+        }
+        
+        /* Additional responsive styles for modal content */
+        @media (max-width: 768px) {
+            .grid.md\\:grid-cols-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Ensure content doesn't overflow modal */
+        body {
+            overflow-x: hidden;
+        }
+        
+        .card {
+            min-width: 0; /* Allow flex items to shrink */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Invisible Mode Toggle Button -->
+    <button id="mode-toggle" class="mode-toggle" title="Toggle between Interview and Sales modes"></button>
+    
+    <div class="w-full max-w-none px-2 py-4">
+        <!-- Header -->
+        <div class="mb-6">
+            <div class="flex items-center space-x-3 mb-4 flex-wrap">
+                <div class="h-8 w-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <span class="text-white font-bold text-sm">YVA</span>
+                </div>
+                <h1 class="text-xl md:text-2xl font-bold text-gray-900">YourVideoAgent</h1>
+                <span class="badge badge-warning">DEMO MODE</span>
+                <span id="session-type-badge" class="badge bg-purple-100 text-purple-700">INTERVIEW</span>
+            </div>
+        </div>
+
+        <!-- Session Header -->
+        <div class="card mb-4">
+            <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center space-x-3 mb-4 flex-wrap">
+                        <h2 id="session-title" class="text-lg md:text-xl font-bold text-gray-900">Interview Session</h2>
+                        <span id="session-status" class="badge badge-warning">in progress</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-3">
+                        <!-- Participant Info -->
+                        <div class="flex items-center space-x-2 min-w-0">
+                            <svg class="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                            </svg>
+                            <div class="min-w-0 flex-1">
+                                <p id="participant-name" class="text-sm font-medium text-gray-900 truncate">Sarah Johnson</p>
+                                <p id="participant-email" class="text-xs text-gray-500 truncate">sarah.johnson@email.com</p>
+                            </div>
+                        </div>
+
+                        <!-- Position/Role -->
+                        <div class="flex items-center space-x-2 min-w-0">
+                            <svg class="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2-2v2m8 0V6a2 2 0 00-2 2H10a2 2 0 00-2-2V6m8 0h2a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h2"></path>
+                            </svg>
+                            <div class="min-w-0 flex-1">
+                                <p id="role-label" class="text-sm font-medium text-gray-900">Position</p>
+                                <p id="role-value" class="text-xs text-gray-500 truncate">Senior Frontend Developer</p>
+                            </div>
+                        </div>
+
+                        <!-- Scheduled Time -->
+                        <div class="flex items-center space-x-2 min-w-0">
+                            <svg class="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-medium text-gray-900">Scheduled</p>
+                                <p class="text-xs text-gray-500">Today, 2:00 PM</p>
+                            </div>
+                        </div>
+
+                        <!-- Duration -->
+                        <div class="flex items-center space-x-2 min-w-0">
+                            <svg class="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-medium text-gray-900">Duration</p>
+                                <p id="duration" class="text-xs text-gray-500">00:00</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bot Controls -->
+        <div class="card mb-4">
+            <div class="flex items-center justify-between flex-wrap gap-3">
+                <div class="flex items-center space-x-3 flex-wrap">
+                    <!-- Bot Status -->
+                    <div class="flex items-center space-x-2">
+                        <div id="bot-status-indicator" class="w-3 h-3 rounded-full bg-green-500 animate-pulse"></div>
+                        <span id="bot-status-text" class="text-sm font-medium text-gray-700">Recording</span>
+                    </div>
+
+                    <!-- Recording Controls -->
+                    <div class="flex space-x-2">
+                        <button id="stop-btn" class="bg-red-600 hover:bg-red-700 text-white font-medium py-1.5 px-3 rounded-lg transition-colors duration-200 flex items-center space-x-2 text-sm">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                            </svg>
+                            <span>Stop Recording</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Settings -->
+                <button class="p-2 text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Recording Stats -->
+            <div class="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                        <span class="text-sm font-medium text-green-900">Recording in progress</span>
+                    </div>
+                    <div class="flex items-center space-x-4 text-sm text-green-700">
+                        <div class="flex items-center space-x-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                            </svg>
+                            <span>Audio: Active</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+            <!-- Transcript Panel -->
+            <div class="card h-[400px] md:h-[500px] flex flex-col">
+                <!-- Header -->
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center space-x-2">
+                        <h3 class="text-base md:text-lg font-semibold text-gray-900">Transcript</h3>
+                        <div class="flex items-center space-x-1">
+                            <div class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                            <span class="text-xs text-red-600">Recording</span>
+                        </div>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button class="p-2 text-gray-400 hover:text-gray-600" title="Copy transcript">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                        </button>
+                        <button class="p-2 text-gray-400 hover:text-gray-600" title="Download transcript">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Transcript Content -->
+                <div id="transcript-container" class="flex-1 overflow-y-auto space-y-3 p-2 scrollbar-thin">
+                    <!-- Transcripts will be added here dynamically -->
+                </div>
+            </div>
+
+            <!-- AI Insights Panel -->
+            <div class="card h-[400px] md:h-[500px] flex flex-col">
+                <!-- Header -->
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-base md:text-lg font-semibold text-gray-900">AI Insights</h3>
+                    <button class="btn-primary text-xs">
+                        Generate Summary
+                    </button>
+                </div>
+
+                <!-- Filter Tabs -->
+                <div id="filter-tabs" class="flex space-x-1 mb-3 bg-gray-100 p-1 rounded-lg overflow-x-auto">
+                    <button class="filter-tab active flex items-center space-x-1 px-2 py-1 rounded text-xs font-medium transition-colors bg-white text-purple-700 shadow-sm whitespace-nowrap" data-filter="all">
+                        <span>All</span>
+                        <span id="count-all" class="inline-flex items-center justify-center w-4 h-4 text-xs rounded-full bg-purple-100 text-purple-700">0</span>
+                    </button>
+                    <button class="filter-tab flex items-center space-x-1 px-2 py-1 rounded text-xs font-medium transition-colors text-gray-600 hover:text-gray-900 whitespace-nowrap" data-filter="communication">
+                        <span>Communication</span>
+                        <span id="count-communication" class="inline-flex items-center justify-center w-4 h-4 text-xs rounded-full bg-gray-200 text-gray-600">0</span>
+                    </button>
+                    <button class="filter-tab flex items-center space-x-1 px-3 py-1 rounded text-xs font-medium transition-colors text-gray-600 hover:text-gray-900" data-filter="behavioral">
+                        <span>Behavioral</span>
+                        <span id="count-behavioral" class="inline-flex items-center justify-center w-4 h-4 text-xs rounded-full bg-gray-200 text-gray-600">0</span>
+                    </button>
+                    <button class="filter-tab flex items-center space-x-1 px-3 py-1 rounded text-xs font-medium transition-colors text-gray-600 hover:text-gray-900" data-filter="coaching">
+                        <span>Coaching</span>
+                        <span id="count-coaching" class="inline-flex items-center justify-center w-4 h-4 text-xs rounded-full bg-gray-200 text-gray-600">0</span>
+                    </button>
+                    <button class="filter-tab flex items-center space-x-1 px-3 py-1 rounded text-xs font-medium transition-colors text-gray-600 hover:text-gray-900" data-filter="red_flag">
+                        <span>Red Flags</span>
+                        <span id="count-red_flag" class="inline-flex items-center justify-center w-4 h-4 text-xs rounded-full bg-gray-200 text-gray-600">0</span>
+                    </button>
+                </div>
+
+                <!-- Insights Content -->
+                <div id="insights-container" class="flex-1 overflow-y-auto space-y-3 scrollbar-thin">
+                    <!-- Insights will be added here dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Demo mode configuration - get from URL parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        let currentMode = urlParams.get('mode') || 'interview'; // 'interview', 'sales', 'support', 'meeting'
+
+        // Interview mode data
+        const interviewData = {
+            title: "Interview Session",
+            participantName: "Sarah Johnson",
+            participantEmail: "sarah.johnson@email.com",
+            roleLabel: "Position",
+            roleValue: "Senior Frontend Developer",
+            transcripts: [
+                { speaker: "Interviewer", text: "Hello Sarah, thanks for joining us today. Can you start by telling us a bit about yourself?", timestamp: 0 },
+                { speaker: "Sarah", text: "Hi! Thank you for having me. I'm Sarah Johnson, and I've been working as a frontend developer for about 5 years now. I'm passionate about creating intuitive user experiences and have expertise in React, TypeScript, and modern CSS frameworks.", timestamp: 3000 },
+                { speaker: "Interviewer", text: "That's great! What drew you to frontend development specifically?", timestamp: 8000 },
+                { speaker: "Sarah", text: "I've always been interested in the intersection of technology and design. I love the immediate visual feedback you get from frontend work - you can see your code come to life instantly. Plus, knowing that your work directly impacts how users interact with a product is really motivating.", timestamp: 11000 },
+                { speaker: "Interviewer", text: "Tell me about a challenging project you've worked on recently.", timestamp: 17000 },
+                { speaker: "Sarah", text: "Recently, I led the redesign of our company's dashboard. The main challenge was improving performance while adding new features. We had to implement virtual scrolling for large datasets and optimize our React components. I also introduced TypeScript to catch errors early.", timestamp: 20000 },
+                { speaker: "Interviewer", text: "How did you handle the TypeScript migration?", timestamp: 27000 },
+                { speaker: "Sarah", text: "We did it gradually. I started by adding TypeScript to new components and then slowly migrated existing ones. I created type definitions for our API responses and shared utilities first. The key was getting buy-in from the team by showing how it caught bugs during development.", timestamp: 30000 },
+                { speaker: "Interviewer", text: "What's your approach to testing frontend code?", timestamp: 37000 },
+                { speaker: "Sarah", text: "I believe in a balanced testing strategy. Unit tests for utilities and hooks, integration tests for components using React Testing Library, and end-to-end tests for critical user flows with Cypress. I also use visual regression testing for design consistency.", timestamp: 40000 },
+                { speaker: "Interviewer", text: "How do you stay updated with the rapidly changing frontend ecosystem?", timestamp: 47000 },
+                { speaker: "Sarah", text: "I follow key developers on Twitter, read the React and Next.js blogs regularly, and attend local meetups when possible. I also allocate time each week to experiment with new tools in side projects. The key is being selective - not every new framework needs adoption.", timestamp: 50000 }
+            ],
+            insights: [
+                {
+                    type: "communication",
+                    severity: "low",
+                    title: "Strong Communication Skills",
+                    description: "Candidate demonstrates clear and articulate communication, providing detailed explanations of technical concepts.",
+                    suggestions: ["Ask follow-up questions about specific technical implementations"],
+                    confidence: 0.92,
+                    timestamp: 5000
+                },
+                {
+                    type: "behavioral",
+                    severity: "low", 
+                    title: "Problem-Solving Approach",
+                    description: "Shows systematic thinking in approaching the TypeScript migration challenge.",
+                    suggestions: ["Explore more about their decision-making process", "Ask about handling team resistance to change"],
+                    confidence: 0.88,
+                    timestamp: 25000
+                },
+                {
+                    type: "coaching",
+                    severity: "medium",
+                    title: "Leadership Potential",
+                    description: "Demonstrates leadership qualities by leading the dashboard redesign and TypeScript migration.",
+                    suggestions: ["Probe deeper into leadership challenges", "Ask about team collaboration and conflict resolution"],
+                    confidence: 0.85,
+                    timestamp: 32000
+                },
+                {
+                    type: "communication",
+                    severity: "low",
+                    title: "Technical Depth",
+                    description: "Shows good understanding of testing strategies and frontend best practices.",
+                    suggestions: ["Challenge with more complex scenarios", "Ask about performance optimization strategies"],
+                    confidence: 0.90,
+                    timestamp: 42000
+                },
+                {
+                    type: "behavioral",
+                    severity: "low",
+                    title: "Continuous Learning",
+                    description: "Demonstrates commitment to staying current with technology trends and selective adoption of new tools.",
+                    suggestions: ["Ask about specific learning failures or challenges", "Explore how they evaluate new technologies"],
+                    confidence: 0.87,
+                    timestamp: 52000
+                }
+            ],
+            filters: ['all', 'communication', 'behavioral', 'coaching', 'red_flag']
+        };
+
+        // Sales mode data
+        const salesData = {
+            title: "Sales Call",
+            participantName: "Alex Chen",
+            participantEmail: "alex.chen@techcorp.com",
+            roleLabel: "Company",
+            roleValue: "TechCorp Industries",
+            transcripts: [
+                { speaker: "Sales Rep", text: "Good afternoon Alex, thank you for taking the time to speak with me today. I understand you're looking for a solution to help with your team's productivity challenges?", timestamp: 0 },
+                { speaker: "Alex", text: "Yes, that's right. We've been struggling with project management and communication across our engineering teams. We currently use a mix of tools but nothing feels integrated.", timestamp: 3000 },
+                { speaker: "Sales Rep", text: "I see. Can you tell me more about the specific pain points you're experiencing? What's the biggest challenge your teams are facing right now?", timestamp: 8000 },
+                { speaker: "Alex", text: "The main issue is visibility. Managers don't have real-time insight into project progress, and team members are constantly switching between different tools. It's creating a lot of overhead and missed deadlines.", timestamp: 11000 },
+                { speaker: "Sales Rep", text: "That sounds frustrating. How is this impacting your business goals? Are you seeing delays in product releases or client deliverables?", timestamp: 17000 },
+                { speaker: "Alex", text: "Absolutely. We've had to push back two major product launches this quarter, and our client satisfaction scores have dropped because we're not hitting our promised timelines. It's becoming a real competitive disadvantage.", timestamp: 20000 },
+                { speaker: "Sales Rep", text: "I can understand how critical this is for your business. What's your current budget range for solving this problem? And who else would be involved in the decision-making process?", timestamp: 27000 },
+                { speaker: "Alex", text: "We're looking at solutions in the $10-50K range annually. The decision would involve myself, our CTO, and our head of engineering. We need something that can scale with our team of about 50 developers.", timestamp: 30000 },
+                { speaker: "Sales Rep", text: "That makes sense. Based on what you've shared, our platform could address all of these challenges. Would you be interested in seeing a demo next week? I could show you exactly how other companies your size have solved similar problems.", timestamp: 37000 },
+                { speaker: "Alex", text: "Yes, I'd definitely be interested in a demo. What would be the implementation timeline if we decided to move forward?", timestamp: 40000 },
+                { speaker: "Sales Rep", text: "Great! For a team your size, we typically see full implementation within 2-4 weeks. I'll send you a calendar invite for next Tuesday. In the meantime, I'll prepare some case studies from similar companies.", timestamp: 47000 },
+                { speaker: "Alex", text: "Perfect. I'm looking forward to seeing how this could work for us. Thanks for your time today.", timestamp: 50000 }
+            ],
+            insights: [
+                {
+                    type: "rapport",
+                    severity: "low",
+                    title: "Strong Rapport Building",
+                    description: "Sales rep effectively established rapport and showed genuine interest in understanding the prospect's challenges.",
+                    suggestions: ["Continue with consultative approach", "Reference specific pain points mentioned"],
+                    confidence: 0.91,
+                    timestamp: 5000
+                },
+                {
+                    type: "discovery",
+                    severity: "low", 
+                    title: "Effective Pain Point Discovery",
+                    description: "Successfully identified key business impact: delayed product launches and client satisfaction issues.",
+                    suggestions: ["Quantify the cost of delays", "Ask about competition impact"],
+                    confidence: 0.94,
+                    timestamp: 22000
+                },
+                {
+                    type: "qualification",
+                    severity: "low",
+                    title: "Budget & Decision Makers Qualified",
+                    description: "Prospect revealed budget range ($10-50K) and decision-making process including key stakeholders.",
+                    suggestions: ["Confirm timeline urgency", "Understand evaluation criteria"],
+                    confidence: 0.89,
+                    timestamp: 32000
+                },
+                {
+                    type: "closing",
+                    severity: "medium",
+                    title: "Good Next Step Commitment",
+                    description: "Successfully secured demo commitment and provided clear timeline expectations.",
+                    suggestions: ["Send calendar invite immediately", "Prepare relevant case studies", "Confirm stakeholder attendance"],
+                    confidence: 0.87,
+                    timestamp: 42000
+                },
+                {
+                    type: "opportunity",
+                    severity: "low",
+                    title: "High-Quality Opportunity",
+                    description: "Strong buying signals: budget qualified, pain identified, timeline discussed, multiple stakeholders involved.",
+                    suggestions: ["Prepare compelling demo", "Research prospect's competitors", "Plan implementation proposal"],
+                    confidence: 0.93,
+                    timestamp: 52000
+                }
+            ],
+            filters: ['all', 'rapport', 'discovery', 'qualification', 'closing', 'opportunity']
+        };
+
+        // Support mode data
+        const supportData = {
+            title: "Support Call",
+            participantName: "Maria Rodriguez",
+            participantEmail: "maria.rodriguez@customer.com",
+            roleLabel: "Issue Type",
+            roleValue: "Technical Support",
+            transcripts: [
+                { speaker: "Support Rep", text: "Hi Maria, thank you for calling. I see you're having trouble with your account login. Can you describe what's happening when you try to log in?", timestamp: 0 },
+                { speaker: "Maria", text: "Hi, yes. Every time I try to log in, I enter my email and password, but it says 'invalid credentials' even though I know my password is correct. I've been using the same password for months.", timestamp: 3000 },
+                { speaker: "Support Rep", text: "I understand how frustrating that must be. Let me look up your account. Can you confirm the email address you're using to log in?", timestamp: 8000 },
+                { speaker: "Maria", text: "Sure, it's maria.rodriguez@customer.com. I tried resetting my password twice already, but I'm still getting the same error.", timestamp: 11000 },
+                { speaker: "Support Rep", text: "I can see your account here, and I notice there were some recent security updates that might have affected your login. Let me check if your account got flagged for any reason.", timestamp: 17000 },
+                { speaker: "Maria", text: "Oh, I did get an email about security updates last week, but I didn't think it would affect my existing login. Is that what's causing the problem?", timestamp: 20000 },
+                { speaker: "Support Rep", text: "That's likely the issue. I can see your account was temporarily locked as a security precaution. I can unlock it right now and send you a secure reset link. Would that work for you?", timestamp: 27000 },
+                { speaker: "Maria", text: "Yes, that would be great! How long will it take to get the reset link?", timestamp: 30000 },
+                { speaker: "Support Rep", text: "I'm sending it to your email right now. You should receive it within the next few minutes. Once you click the link and set a new password, you'll be all set.", timestamp: 37000 },
+                { speaker: "Maria", text: "Perfect! And this won't happen again with future security updates, right?", timestamp: 40000 },
+                { speaker: "Support Rep", text: "We'll make sure to send clearer notifications about any actions needed during security updates. I'm also adding a note to your account about today's issue. Is there anything else I can help you with?", timestamp: 47000 },
+                { speaker: "Maria", text: "No, that covers everything. Thank you so much for your help! You've been very patient and helpful.", timestamp: 50000 }
+            ],
+            insights: [
+                {
+                    timestamp: 5000,
+                    type: 'categorization',
+                    title: 'Issue Category Identified',
+                    description: 'Authentication/Login issue detected',
+                    severity: 'medium',
+                    confidence: 0.92,
+                    suggestions: ['Check for recent security updates', 'Verify account status', 'Review login attempt logs']
+                },
+                {
+                    timestamp: 22000,
+                    type: 'resolution',
+                    title: 'Root Cause Found',
+                    description: 'Security update caused account lock',
+                    severity: 'low',
+                    confidence: 0.88,
+                    suggestions: ['Unlock account immediately', 'Send secure reset link', 'Document resolution steps']
+                },
+                {
+                    timestamp: 35000,
+                    type: 'satisfaction',
+                    title: 'High Customer Satisfaction',
+                    description: 'Positive sentiment detected - customer appreciates clear communication',
+                    severity: 'low',
+                    confidence: 0.95,
+                    suggestions: ['Continue clear explanations', 'Proactive communication about prevention', 'Document positive interaction']
+                },
+                {
+                    timestamp: 45000,
+                    type: 'escalation',
+                    title: 'Prevention Opportunity',
+                    description: 'Customer feedback suggests improving security update communications',
+                    severity: 'low',
+                    confidence: 0.78,
+                    suggestions: ['Update security notification templates', 'Add clearer action items to emails', 'Consider proactive customer outreach']
+                }
+            ],
+            filters: ['all', 'categorization', 'resolution', 'satisfaction', 'escalation']
+        };
+
+        // Meeting mode data
+        const meetingData = {
+            title: "Team Planning Meeting",
+            participantName: "Development Team",
+            participantEmail: "dev-team@company.com",
+            roleLabel: "Meeting Type",
+            roleValue: "Sprint Planning",
+            transcripts: [
+                { speaker: "Product Manager", text: "Good morning everyone! Let's start our sprint planning for the next two weeks. We have several features to prioritize and I'd like to get everyone's input on capacity and timeline.", timestamp: 0 },
+                { speaker: "Lead Developer", text: "Morning! I reviewed the backlog yesterday. The user authentication feature looks like our biggest item. My estimate is about 5-6 days for the full implementation including testing.", timestamp: 3000 },
+                { speaker: "Designer", text: "I have the mockups ready for the authentication flow. There are a few edge cases we should discuss, especially around password reset and multi-factor authentication.", timestamp: 8000 },
+                { speaker: "QA Engineer", text: "For the testing timeline, I'll need at least 2 days after development is complete. We should also plan for cross-browser testing and security testing.", timestamp: 11000 },
+                { speaker: "Product Manager", text: "That sounds reasonable. What about the dashboard improvements? Are those dependencies we need to consider?", timestamp: 17000 },
+                { speaker: "Frontend Developer", text: "The dashboard work is mostly independent, but we should coordinate on the user session management. I can start on the UI components while the backend work is happening.", timestamp: 20000 },
+                { speaker: "Lead Developer", text: "Good point. Let's make sure we align on the API contracts early. I can have those ready by Wednesday so frontend can start integration.", timestamp: 27000 },
+                { speaker: "Product Manager", text: "Excellent. So our action items are: API contracts by Wednesday, frontend starts UI work in parallel, and QA gets involved for testing planning. Any blockers or concerns?", timestamp: 30000 },
+                { speaker: "Designer", text: "I need approval on the final designs by tomorrow to stay on schedule. Can we review them right after this meeting?", timestamp: 37000 },
+                { speaker: "Product Manager", text: "Absolutely. Let's schedule 30 minutes right after this. Anything else?", timestamp: 40000 },
+                { speaker: "QA Engineer", text: "Just want to confirm we have the test environment ready. IT mentioned some infrastructure changes last week.", timestamp: 47000 },
+                { speaker: "Lead Developer", text: "I'll check with IT today and make sure everything is set up. If there are issues, I'll escalate immediately.", timestamp: 50000 }
+            ],
+            insights: [
+                {
+                    timestamp: 5000,
+                    type: 'action_items',
+                    title: 'Action Item Identified',
+                    description: 'API contracts needed by Wednesday',
+                    severity: 'medium',
+                    confidence: 0.91,
+                    suggestions: ['Assign to Lead Developer', 'Set calendar reminder', 'Share with frontend team']
+                },
+                {
+                    timestamp: 22000,
+                    type: 'decision',
+                    title: 'Decision Point Captured',
+                    description: 'Parallel development approach approved',
+                    severity: 'low',
+                    confidence: 0.87,
+                    suggestions: ['Document decision rationale', 'Update project timeline', 'Communicate to stakeholders']
+                },
+                {
+                    timestamp: 32000,
+                    type: 'participation',
+                    title: 'Balanced Participation',
+                    description: 'All team members actively contributing to discussion',
+                    severity: 'low',
+                    confidence: 0.94,
+                    suggestions: ['Continue encouraging input', 'Maintain inclusive discussion style', 'Document all perspectives']
+                },
+                {
+                    timestamp: 42000,
+                    type: 'effectiveness',
+                    title: 'High Meeting Effectiveness',
+                    description: 'Clear action items, timeline, and next steps established',
+                    severity: 'low',
+                    confidence: 0.89,
+                    suggestions: ['Send summary email', 'Schedule follow-up reviews', 'Track action item progress']
+                }
+            ],
+            filters: ['all', 'action_items', 'decision', 'participation', 'effectiveness']
+        };
+
+        // Current data reference - updated to support all bot types
+        function getCurrentData() {
+            switch (currentMode) {
+                case 'sales':
+                    return salesData;
+                case 'support':
+                    return supportData;
+                case 'meeting':
+                    return meetingData;
+                default:
+                    return interviewData;
+            }
+        }
+
+        let currentData = getCurrentData();
+
+        // State
+        let currentTranscriptIndex = 0;
+        let currentInsightIndex = 0;
+        let startTime = Date.now();
+        let isRunning = true;
+        let activeFilter = 'all';
+        let allInsights = [];
+
+        // DOM elements
+        const transcriptContainer = document.getElementById('transcript-container');
+        const insightsContainer = document.getElementById('insights-container');
+        const durationElement = document.getElementById('duration');
+        const stopBtn = document.getElementById('stop-btn');
+        const modeToggle = document.getElementById('mode-toggle');
+        let filterTabs = document.querySelectorAll('.filter-tab');
+
+        // Mode switching function - now supports all bot types
+        function switchMode() {
+            const modes = ['interview', 'sales', 'support', 'meeting'];
+            const currentIndex = modes.indexOf(currentMode);
+            const nextIndex = (currentIndex + 1) % modes.length;
+            currentMode = modes[nextIndex];
+            
+            currentData = getCurrentData();
+            
+            // Reset state
+            currentTranscriptIndex = 0;
+            currentInsightIndex = 0;
+            startTime = Date.now();
+            allInsights = [];
+            
+            // Update UI
+            updateModeUI();
+            clearContent();
+            
+            // Restart simulation if running
+            if (isRunning) {
+                runSimulation();
+            }
+        }
+
+        function updateModeUI() {
+            // Update header
+            document.getElementById('session-type-badge').textContent = currentMode.toUpperCase();
+            
+            // Set appropriate color based on bot type
+            const badgeColors = {
+                interview: 'badge bg-purple-100 text-purple-700',
+                sales: 'badge bg-green-100 text-green-700',
+                support: 'badge bg-yellow-100 text-yellow-700',
+                meeting: 'badge bg-blue-100 text-blue-700'
+            };
+            
+            document.getElementById('session-type-badge').className = badgeColors[currentMode] || badgeColors.interview;
+            
+            // Update session info
+            document.getElementById('session-title').textContent = currentData.title;
+            document.getElementById('participant-name').textContent = currentData.participantName;
+            document.getElementById('participant-email').textContent = currentData.participantEmail;
+            document.getElementById('role-label').textContent = currentData.roleLabel;
+            document.getElementById('role-value').textContent = currentData.roleValue;
+            
+            // Update filter tabs
+            const filterContainer = document.getElementById('filter-tabs');
+            filterContainer.innerHTML = '';
+            
+            currentData.filters.forEach((filter, index) => {
+                const button = document.createElement('button');
+                button.className = `filter-tab flex items-center space-x-1 px-3 py-1 rounded text-xs font-medium transition-colors ${
+                    index === 0 ? 'active bg-white text-purple-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'
+                }`;
+                button.setAttribute('data-filter', filter);
+                
+                const label = filter.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+                button.innerHTML = `
+                    <span>${label}</span>
+                    <span id="count-${filter}" class="inline-flex items-center justify-center w-4 h-4 text-xs rounded-full ${
+                        index === 0 ? 'bg-purple-100 text-purple-700' : 'bg-gray-200 text-gray-600'
+                    }">0</span>
+                `;
+                
+                filterContainer.appendChild(button);
+            });
+            
+            // Reattach filter event listeners
+            filterTabs = document.querySelectorAll('.filter-tab');
+            filterTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // Update active state
+                    filterTabs.forEach(t => {
+                        t.classList.remove('active', 'bg-white', 'text-purple-700', 'shadow-sm');
+                        t.classList.add('text-gray-600', 'hover:text-gray-900');
+                    });
+                    tab.classList.add('active', 'bg-white', 'text-purple-700', 'shadow-sm');
+                    tab.classList.remove('text-gray-600', 'hover:text-gray-900');
+
+                    activeFilter = tab.dataset.filter;
+                    filterInsights(activeFilter);
+                    updateFilterCounts();
+                });
+            });
+            
+            activeFilter = 'all';
+        }
+
+        function clearContent() {
+            transcriptContainer.innerHTML = '';
+            insightsContainer.innerHTML = '';
+        }
+
+        // Utility functions
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function formatTimestamp(ms) {
+            const date = new Date(Date.now() - (Date.now() - startTime) + ms);
+            return date.toLocaleTimeString('en-US', { hour12: false });
+        }
+
+        function getInsightIcon(type) {
+            const icons = {
+                communication: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>`,
+                behavioral: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>`,
+                coaching: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>`,
+                red_flag: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`,
+                rapport: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>`,
+                discovery: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>`,
+                qualification: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`,
+                closing: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`,
+                opportunity: `<svg class="w-5 h-5 text-purple-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"></path></svg>`
+            };
+            return icons[type] || icons.communication;
+        }
+
+        function getSeverityColor(severity) {
+            const colors = {
+                high: 'border-red-400 bg-red-50',
+                medium: 'border-yellow-400 bg-yellow-50', 
+                low: 'border-green-400 bg-green-50'
+            };
+            return colors[severity] || 'border-purple-400 bg-purple-50';
+        }
+
+        function getConfidenceColor(confidence) {
+            if (confidence >= 0.9) return 'text-green-600';
+            if (confidence >= 0.7) return 'text-yellow-600';
+            return 'text-red-600';
+        }
+
+        // Create transcript item
+        function createTranscriptItem(transcript, isLatest = false) {
+            const item = document.createElement('div');
+            item.className = `transcript-bubble ${isLatest ? 'typing-indicator' : ''}`;
+            
+            item.innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center space-x-2 mb-2">
+                            <span class="text-sm font-medium text-gray-900">${transcript.speaker}</span>
+                            <span class="text-xs text-green-600">95%</span>
+                            <span class="text-xs text-gray-500">${formatTimestamp(transcript.timestamp)}</span>
+                        </div>
+                        <p class="text-gray-800">${transcript.text}</p>
+                        ${isLatest ? `
+                            <div class="flex space-x-1 mt-2">
+                                <div class="w-2 h-2 bg-blue-600 rounded-full animate-pulse"></div>
+                                <div class="w-2 h-2 bg-blue-600 rounded-full animate-pulse" style="animation-delay: 0.2s"></div>
+                                <div class="w-2 h-2 bg-blue-600 rounded-full animate-pulse" style="animation-delay: 0.4s"></div>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+            
+            return item;
+        }
+
+        // Create insight item
+        function createInsightItem(insight) {
+            const item = document.createElement('div');
+            item.className = `ai-insight border-l-4 ${getSeverityColor(insight.severity)}`;
+            item.dataset.type = insight.type;
+            
+            const suggestions = insight.suggestions ? insight.suggestions.map(s => `<li class="text-sm text-gray-800 pl-2 border-l-2 border-purple-300">• ${s}</li>`).join('') : '';
+            
+            item.innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex items-start space-x-3 flex-1">
+                        ${getInsightIcon(insight.type)}
+                        <div class="flex-1">
+                            <div class="flex items-center space-x-2 mb-1">
+                                <h4 class="text-sm font-semibold text-gray-900">${insight.title}</h4>
+                                <span class="${getConfidenceColor(insight.confidence)} text-xs">
+                                    ${Math.round(insight.confidence * 100)}%
+                                </span>
+                            </div>
+                            
+                            ${suggestions ? `
+                                <div class="mb-2">
+                                    <div class="mb-2">
+                                        <h5 class="text-xs font-semibold text-purple-700 mb-1">Next Actions:</h5>
+                                        <ul class="space-y-1">${suggestions}</ul>
+                                    </div>
+                                    <button class="expand-btn text-xs text-gray-600 hover:text-gray-800 font-medium">Show details</button>
+                                    <p class="text-xs text-gray-600 mt-1 bg-gray-50 p-2 rounded hidden">${insight.description}</p>
+                                </div>
+                            ` : `
+                                <p class="text-sm text-gray-700 mb-2">${insight.description}</p>
+                            `}
+                        </div>
+                    </div>
+                    
+                    <div class="text-xs text-gray-500 ml-2">
+                        ${formatTimestamp(insight.timestamp)}
+                    </div>
+                </div>
+            `;
+            
+            // Add expand/collapse functionality
+            const expandBtn = item.querySelector('.expand-btn');
+            if (expandBtn) {
+                expandBtn.addEventListener('click', () => {
+                    const details = item.querySelector('p.hidden, p:not(.hidden)');
+                    if (details) {
+                        details.classList.toggle('hidden');
+                        expandBtn.textContent = details.classList.contains('hidden') ? 'Show details' : 'Hide details';
+                    }
+                });
+            }
+            
+            return item;
+        }
+
+        // Update filter counts
+        function updateFilterCounts() {
+            const counts = {};
+            currentData.filters.forEach(filter => {
+                counts[filter] = filter === 'all' ? allInsights.length : allInsights.filter(i => i.type === filter).length;
+            });
+
+            Object.keys(counts).forEach(type => {
+                const countElement = document.getElementById(`count-${type}`);
+                if (countElement) {
+                    countElement.textContent = counts[type];
+                    countElement.className = `inline-flex items-center justify-center w-4 h-4 text-xs rounded-full ${
+                        document.querySelector(`[data-filter="${type}"]`)?.classList.contains('active')
+                            ? 'bg-purple-100 text-purple-700'
+                            : 'bg-gray-200 text-gray-600'
+                    }`;
+                }
+            });
+        }
+
+        // Filter insights
+        function filterInsights(type) {
+            const insights = insightsContainer.querySelectorAll('.ai-insight');
+            insights.forEach(insight => {
+                if (type === 'all' || insight.dataset.type === type) {
+                    insight.style.display = 'block';
+                } else {
+                    insight.style.display = 'none';
+                }
+            });
+        }
+
+        // Add transcript
+        function addTranscript(transcript, isLatest = false) {
+            // Remove previous "latest" indicators
+            const previousItems = transcriptContainer.querySelectorAll('.typing-indicator');
+            previousItems.forEach(item => {
+                item.classList.remove('typing-indicator');
+                const indicator = item.querySelector('.animate-pulse');
+                if (indicator && indicator.parentElement) {
+                    indicator.parentElement.remove();
+                }
+            });
+
+            const item = createTranscriptItem(transcript, isLatest);
+            transcriptContainer.appendChild(item);
+            transcriptContainer.scrollTop = transcriptContainer.scrollHeight;
+        }
+
+        // Add insight
+        function addInsight(insight) {
+            allInsights.push(insight);
+            const item = createInsightItem(insight);
+            
+            // Show empty state if this is the first insight
+            const emptyState = insightsContainer.querySelector('.text-center');
+            if (emptyState) {
+                emptyState.remove();
+            }
+            
+            insightsContainer.appendChild(item);
+            updateFilterCounts();
+            filterInsights(activeFilter);
+            insightsContainer.scrollTop = insightsContainer.scrollHeight;
+        }
+
+        // Update duration
+        function updateDuration() {
+            if (!isRunning) return;
+            
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            durationElement.textContent = formatTime(elapsed);
+        }
+
+        // Main simulation loop
+        function runSimulation() {
+            if (!isRunning) return;
+
+            const currentTime = Date.now() - startTime;
+
+            // Add transcripts
+            if (currentTranscriptIndex < currentData.transcripts.length) {
+                const transcript = currentData.transcripts[currentTranscriptIndex];
+                if (currentTime >= transcript.timestamp) {
+                    addTranscript(transcript, currentTranscriptIndex === currentTranscriptIndex);
+                    currentTranscriptIndex++;
+                }
+            }
+
+            // Add insights
+            if (currentInsightIndex < currentData.insights.length) {
+                const insight = currentData.insights[currentInsightIndex];
+                if (currentTime >= insight.timestamp) {
+                    addInsight(insight);
+                    currentInsightIndex++;
+                }
+            }
+
+            // Continue simulation
+            if (currentTranscriptIndex < currentData.transcripts.length || currentInsightIndex < currentData.insights.length) {
+                setTimeout(runSimulation, 1000);
+            } else {
+                // Simulation complete
+                setTimeout(() => {
+                    document.getElementById('session-status').textContent = 'completed';
+                    document.getElementById('session-status').className = 'badge badge-success';
+                    document.getElementById('bot-status-indicator').className = 'w-3 h-3 rounded-full bg-blue-500';
+                    document.getElementById('bot-status-text').textContent = 'Completed';
+                }, 5000);
+            }
+        }
+
+        // Event listeners
+        modeToggle.addEventListener('click', switchMode);
+
+        stopBtn.addEventListener('click', () => {
+            isRunning = false;
+            document.getElementById('session-status').textContent = 'completed';
+            document.getElementById('session-status').className = 'badge badge-success';
+            document.getElementById('bot-status-indicator').className = 'w-3 h-3 rounded-full bg-blue-500';
+            document.getElementById('bot-status-text').textContent = 'Completed';
+            stopBtn.textContent = 'Recording Stopped';
+            stopBtn.disabled = true;
+            stopBtn.className = 'bg-gray-400 text-white font-medium py-2 px-4 rounded-lg cursor-not-allowed flex items-center space-x-2';
+        });
+
+        // Filter tabs (initial setup)
+        filterTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                // Update active state
+                filterTabs.forEach(t => {
+                    t.classList.remove('active', 'bg-white', 'text-purple-700', 'shadow-sm');
+                    t.classList.add('text-gray-600', 'hover:text-gray-900');
+                });
+                tab.classList.add('active', 'bg-white', 'text-purple-700', 'shadow-sm');
+                tab.classList.remove('text-gray-600', 'hover:text-gray-900');
+
+                activeFilter = tab.dataset.filter;
+                filterInsights(activeFilter);
+                updateFilterCounts();
+            });
+        });
+
+        // Initialize the app
+        updateModeUI();
+        setInterval(updateDuration, 1000);
+        runSimulation();
+    </script>
+</body>
+</html>

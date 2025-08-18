@@ -48,7 +48,7 @@ export function useDeleteBotConfiguration() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: () => botConfigurationService.deleteBotConfiguration(),
+    mutationFn: (botId: string) => botConfigurationService.deleteBotConfiguration(botId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bot-configurations'] });
       queryClient.invalidateQueries({ queryKey: ['bot-configuration'] });

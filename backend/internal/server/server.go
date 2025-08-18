@@ -282,6 +282,11 @@ func (s *Server) setupRoutes() {
 	auth.HandleFunc("/login", s.authHandler.Login).Methods("POST", "OPTIONS")
 	auth.HandleFunc("/refresh", s.authHandler.RefreshToken).Methods("POST", "OPTIONS")
 	auth.HandleFunc("/logout", s.authHandler.Logout).Methods("POST", "OPTIONS")
+	auth.HandleFunc("/forgot-password", s.authHandler.ForgotPassword).Methods("POST", "OPTIONS")
+	auth.HandleFunc("/reset-password", s.authHandler.ResetPassword).Methods("POST", "OPTIONS")
+	auth.HandleFunc("/verify-email/{token}", s.authHandler.VerifyEmail).Methods("GET", "OPTIONS")
+	auth.HandleFunc("/request-verification", s.authHandler.RequestEmailVerification).Methods("POST", "OPTIONS")
+	auth.HandleFunc("/subscription-plans", s.authHandler.GetSubscriptionPlans).Methods("GET", "OPTIONS")
 
 	// Stripe routes (public)
 	stripe := api.PathPrefix("/stripe").Subrouter()
@@ -335,8 +340,8 @@ func (s *Server) setupRoutes() {
 	botConfigRoutes.HandleFunc("", s.botConfigHandler.UpdateBotConfiguration).Methods("PUT", "OPTIONS")
 	log.Println("✅ Registered PUT /api/organizations/bot-config -> UpdateBotConfiguration")
 
-	botConfigRoutes.HandleFunc("", s.botConfigHandler.DeleteBotConfiguration).Methods("DELETE", "OPTIONS")
-	log.Println("✅ Registered DELETE /api/organizations/bot-config -> DeleteBotConfiguration")
+	botConfigRoutes.HandleFunc("/{id}", s.botConfigHandler.DeleteBotConfiguration).Methods("DELETE", "OPTIONS")
+	log.Println("✅ Registered DELETE /api/organizations/bot-config/{id} -> DeleteBotConfiguration")
 
 	botConfigRoutes.HandleFunc("/test", s.botConfigHandler.TestBotConnection).Methods("POST", "OPTIONS")
 	log.Println("✅ Registered POST /api/organizations/bot-config/test -> TestBotConnection")

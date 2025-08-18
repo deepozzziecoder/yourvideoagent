@@ -197,16 +197,29 @@ export class BotConfigurationService {
     }
   }
 
-  async deleteBotConfiguration(): Promise<void> {
+  async deleteBotConfiguration(botId: string): Promise<void> {
+    
     try {
-      const response = await fetch(this.baseUrl, {
+      const response = await fetch(`${this.baseUrl}/${botId}`, {
         method: 'DELETE',
         headers: this.getAuthHeaders()
       });
 
+
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || `Failed to delete bot configuration: ${response.statusText}`);
+        let errorMessage = `Failed to delete bot configuration: ${response.statusText}`;
+        
+        try {
+          const errorText = await response.text();
+          console.log('🗑️ Delete error response:', errorText);
+          if (errorText && errorText.trim()) {
+            errorMessage = errorText;
+          }
+        } catch (e) {
+          // If we can't read the response body, use the status text
+        }
+        
+        throw new Error(errorMessage);
       }
     } catch (error) {
       console.error('Error deleting bot configuration:', error);

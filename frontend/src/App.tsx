@@ -15,6 +15,12 @@ import { LandingPage } from './components/LandingPage';
 import { PublicLandingPage } from './components/PublicLandingPage';
 import { AuthPage } from './components/auth/AuthPage';
 import { RegistrationFlow } from './components/auth/RegistrationFlow';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import TermsOfServicePage from './pages/TermsOfServicePage';
+import SitemapPage from './pages/SitemapPage';
+import EmailSetupHelpPage from './pages/EmailSetupHelpPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { SuperAdminRoute } from './components/SuperAdminRoute';
 import SessionDetails from './components/SessionDetails';
@@ -55,7 +61,13 @@ function App() {
                   <Route path="/landing" element={<LandingPage />} />
                   <Route path="/login" element={<AuthPage />} />
                   <Route path="/signup" element={<RegistrationFlow />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
                   <Route path="/pricing" element={<PricingPage />} />
+                  <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                  <Route path="/terms" element={<TermsOfServicePage />} />
+                  <Route path="/sitemap" element={<SitemapPage />} />
+                  <Route path="/email-setup-help" element={<EmailSetupHelpPage />} />
                   
                   {/* Protected routes with layout */}
                   <Route path="/dashboard" element={
@@ -80,11 +92,6 @@ function App() {
                       </SuperAdminRoute>
                     } />
                   </Route>
-                  <Route path="/interview/new" element={
-                    <ProtectedRoute>
-                      <InterviewPage />
-                    </ProtectedRoute>
-                  } />
                   <Route path="/interview/:sessionId" element={
                     <ProtectedRoute>
                       <InterviewPage />

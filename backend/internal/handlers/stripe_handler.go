@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -24,6 +25,14 @@ type StripeHandler struct {
 	stripeWebhookSecret string
 	emailService        *services.EmailService
 	billingService      *services.BillingService
+}
+
+// getStripePriceID retrieves a Stripe price ID from environment variables with a fallback
+func getStripePriceID(envVar, fallback string) string {
+	if priceID := os.Getenv(envVar); priceID != "" {
+		return priceID
+	}
+	return fallback
 }
 
 func NewStripeHandler(webhookSecret string, emailService *services.EmailService, billingService *services.BillingService) *StripeHandler {
@@ -52,7 +61,7 @@ func (sh *StripeHandler) GetPlans(w http.ResponseWriter, r *http.Request) {
 			Name:          "Starter",
 			Price:         7500, // $75.00
 			Interval:      "month",
-			StripePriceID: "price_1Rvsq4E0n991lkICx8pZhedG", // Real Stripe price ID
+			StripePriceID: getStripePriceID("STRIPE_PRICE_STARTER_MONTHLY", "price_test_starter_monthly"),
 			Features: []string{
 				"Up to 50 sessions per month",
 				"Basic AI analysis",
@@ -66,7 +75,7 @@ func (sh *StripeHandler) GetPlans(w http.ResponseWriter, r *http.Request) {
 			Name:          "Professional",
 			Price:         19900, // $199.00
 			Interval:      "month",
-			StripePriceID: "price_1RvsqUE0n991lkIC4Q576ys2", // Real Stripe price ID
+			StripePriceID: getStripePriceID("STRIPE_PRICE_PROFESSIONAL_MONTHLY", "price_test_professional_monthly"),
 			Features: []string{
 				"Up to 250 sessions per month",
 				"Advanced AI analysis with real-time insights",
@@ -76,6 +85,23 @@ func (sh *StripeHandler) GetPlans(w http.ResponseWriter, r *http.Request) {
 				"Advanced reporting",
 				"Unlimited bots",
 				"Real-time meeting intelligence",
+			},
+		},
+		{
+			ID:            "enterprise",
+			Name:          "Enterprise",
+			Price:         49900, // $499.00
+			Interval:      "month",
+			StripePriceID: getStripePriceID("STRIPE_PRICE_ENTERPRISE_MONTHLY", "price_test_enterprise_monthly"),
+			Features: []string{
+				"Unlimited sessions per month",
+				"Custom AI models",
+				"Dedicated support",
+				"White-label solution",
+				"Advanced team management",
+				"Custom reporting",
+				"Unlimited bots",
+				"Priority feature requests",
 			},
 		},
 	}
@@ -118,7 +144,13 @@ func (sh *StripeHandler) CreateCheckoutSession(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Create checkout session
+	// Determine checkout mode based on price ID
+	mode := stripe.CheckoutSessionModeSubscription
+	if req.PriceID == "price_1Rx6sBENIiMIEcZBl6uTFAab" ||
+		(req.PriceID != "" && len(req.PriceID) > 0 && req.PriceID[0:5] == "price" &&
+			(req.PriceID == getStripePriceID("STRIPE_PRICE_STARTER_PACK", "price_1Rx6sBENIiMIEcZBl6uTFAab"))) {
+		mode = stripe.CheckoutSessionModePayment // One-time payment for starter pack
+	} // Create checkout session
 	params := &stripe.CheckoutSessionParams{
 		Customer: stripe.String(cust.ID),
 		PaymentMethodTypes: stripe.StringSlice([]string{
@@ -130,11 +162,12 @@ func (sh *StripeHandler) CreateCheckoutSession(w http.ResponseWriter, r *http.Re
 				Quantity: stripe.Int64(1),
 			},
 		},
-		Mode:       stripe.String(string(stripe.CheckoutSessionModeSubscription)),
+		Mode:       stripe.String(string(mode)),
 		SuccessURL: stripe.String(req.SuccessURL + "?session_id={CHECKOUT_SESSION_ID}"),
 		CancelURL:  stripe.String(req.CancelURL),
 		Metadata: map[string]string{
-			"user_id": userID,
+			"user_id":  userID,
+			"price_id": req.PriceID,
 		},
 	}
 
@@ -410,6 +443,10 @@ func (sh *StripeHandler) HandleWebhook(w http.ResponseWriter, r *http.Request) {
 		log.Println("Payment failed")
 		sh.handlePaymentFailed(event)
 
+	case "checkout.session.completed":
+		log.Println("Checkout session completed")
+		sh.handleCheckoutCompleted(event)
+
 	default:
 		log.Printf("Unhandled event type: %s", event.Type)
 	}
@@ -448,12 +485,19 @@ func (sh *StripeHandler) handleSubscriptionCreated(event stripe.Event) {
 			amount = formatAmount(item.Price.UnitAmount, string(item.Price.Currency))
 
 			// Determine plan type and limits based on price ID
+			starterPriceID := getStripePriceID("STRIPE_PRICE_STARTER_MONTHLY", "price_test_starter_monthly")
+			professionalPriceID := getStripePriceID("STRIPE_PRICE_PROFESSIONAL_MONTHLY", "price_test_professional_monthly")
+			enterprisePriceID := getStripePriceID("STRIPE_PRICE_ENTERPRISE_MONTHLY", "price_test_enterprise_monthly")
+
 			switch priceID {
-			case "price_1Rvsq4E0n991lkICx8pZhedG": // Starter
+			case starterPriceID: // Starter
 				planType = "starter"
 				maxBots = 2
-			case "price_1RvsqUE0n991lkIC4Q576ys2": // Professional
+			case professionalPriceID: // Professional
 				planType = "professional"
+				maxBots = -1 // Unlimited
+			case enterprisePriceID: // Enterprise
+				planType = "enterprise"
 				maxBots = -1 // Unlimited
 			default:
 				log.Printf("Unknown price ID: %s", priceID)
@@ -581,4 +625,101 @@ func formatAmount(amount int64, currency string) string {
 	// Convert cents to dollars and format
 	dollars := float64(amount) / 100
 	return fmt.Sprintf("$%.2f", dollars)
+}
+
+func (sh *StripeHandler) handleCheckoutCompleted(event stripe.Event) {
+	var session stripe.CheckoutSession
+	if err := json.Unmarshal(event.Data.Raw, &session); err != nil {
+		log.Printf("Error parsing checkout session completed event: %v", err)
+		return
+	}
+
+	// Check if this is a one-time payment (starter pack)
+	if session.Mode == stripe.CheckoutSessionModePayment {
+		log.Printf("Processing one-time payment completion for session: %s", session.ID)
+
+		// Get customer info
+		customer, err := customer.Get(session.Customer.ID, nil)
+		if err != nil {
+			log.Printf("Error getting customer: %v", err)
+			return
+		}
+
+		// Extract user ID from metadata
+		userID := ""
+		if session.Metadata != nil {
+			userID = session.Metadata["user_id"]
+		}
+
+		if userID == "" && customer.Metadata != nil {
+			userID = customer.Metadata["user_id"]
+		}
+
+		if userID == "" {
+			log.Printf("No user ID found in checkout session metadata")
+			return
+		}
+
+		// Check if this is a starter pack based on price ID
+		priceID := session.Metadata["price_id"]
+		starterPackPriceID := getStripePriceID("STRIPE_PRICE_STARTER_PACK", "price_1Rx6sBENIiMIEcZBl6uTFAab")
+
+		if priceID == starterPackPriceID || priceID == "price_1Rx6sBENIiMIEcZBl6uTFAab" {
+			log.Printf("Processing starter pack purchase for user: %s", userID)
+
+			// Add 5 credits to the user's account
+			parsedUserID, err := uuid.Parse(userID)
+			if err != nil {
+				log.Printf("Invalid user ID format: %s", userID)
+				return
+			}
+
+			// Use billing service to add credits
+			if sh.billingService != nil {
+				ctx := context.Background()
+
+				// Get organization ID from user ID
+				orgID, err := sh.billingService.GetOrganizationIDByUserID(ctx, parsedUserID)
+				if err != nil {
+					log.Printf("Failed to get organization ID for user %s: %v", userID, err)
+					return
+				}
+
+				paymentIntentID := session.PaymentIntent.ID
+				err = sh.billingService.AddCredits(
+					ctx,
+					orgID,
+					5, // 5 starter pack credits
+					"starter_pack",
+					"Starter Pack Purchase - 5 interview sessions",
+					&paymentIntentID,
+				)
+				if err != nil {
+					log.Printf("Failed to add starter pack credits: %v", err)
+					return
+				}
+
+				log.Printf("Successfully added 5 starter pack credits to user %s", userID)
+
+				// Send starter pack confirmation email (simplified for now)
+				if sh.emailService != nil {
+					// Use the existing payment receipt email for now
+					err = sh.emailService.SendPaymentReceipt(
+						ctx,
+						parsedUserID,
+						orgID,
+						customer.Email,
+						customer.Name,
+						"Starter Pack",
+						formatAmount(session.AmountTotal, string(session.Currency)),
+						"5",
+						session.ID, // Use session ID as invoice number
+					)
+					if err != nil {
+						log.Printf("Failed to send starter pack confirmation email: %v", err)
+					}
+				}
+			}
+		}
+	}
 }

@@ -55,14 +55,14 @@ const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
   }
 
   return (
-    <div className={`border rounded-lg p-3 ${statusInfo.color}`}>
+    <div className={`bg-white rounded-lg shadow-sm border p-3 mb-4 ${statusInfo.color}`}>
       <div className="flex items-center space-x-2">
         <Icon className={`w-4 h-4 ${connectionState === 'connecting' ? 'animate-spin' : ''}`} />
         <span className="text-sm font-medium">{statusInfo.text}</span>
         {!isConnected && (
           <button 
             onClick={() => window.location.reload()} 
-            className="text-sm underline hover:no-underline"
+            className="text-sm underline hover:no-underline transition-colors"
           >
             Retry
           </button>

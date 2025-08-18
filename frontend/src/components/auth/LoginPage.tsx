@@ -70,7 +70,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
       
       onSuccess?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      const errorMessage = err instanceof Error ? err.message : 'An error occurred';
+      
+      // Provide more helpful error messages for common scenarios
+      if (errorMessage.toLowerCase().includes('invalid credentials')) {
+        setError('The email or password you entered is incorrect. Please check your credentials and try again.');
+      } else if (errorMessage.toLowerCase().includes('user not found') || errorMessage.toLowerCase().includes('email not found')) {
+        setError('No account found with this email address. Please check your email or create a new account.');
+      } else if (errorMessage.toLowerCase().includes('password')) {
+        setError('The password you entered is incorrect. Please try again or reset your password.');
+      } else if (errorMessage.toLowerCase().includes('network') || errorMessage.toLowerCase().includes('connection')) {
+        setError('Connection error. Please check your internet connection and try again.');
+      } else if (errorMessage.toLowerCase().includes('timeout')) {
+        setError('The request timed out. Please try again.');
+      } else {
+        // Fall back to the original error message for other cases
+        setError(errorMessage);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -197,8 +213,30 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded relative">
-              {error}
+            <div className="bg-red-50 border-l-4 border-red-400 p-4 rounded-r-lg">
+              <div className="flex">
+                <div className="flex-shrink-0">
+                  <svg className="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                  </svg>
+                </div>
+                <div className="ml-3">
+                  <p className="text-sm text-red-700 font-medium">
+                    {error}
+                  </p>
+                  {error.toLowerCase().includes('incorrect') && (
+                    <p className="text-xs text-red-600 mt-1">
+                      Need help? <button 
+                        type="button" 
+                        className="underline hover:no-underline"
+                        onClick={() => {/* Add password reset functionality later */}}
+                      >
+                        Reset your password
+                      </button>
+                    </p>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 

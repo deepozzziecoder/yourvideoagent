@@ -11,6 +11,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countInterviewSessionsByBot = `-- name: CountInterviewSessionsByBot :one
+SELECT COUNT(*) FROM interview_sessions
+WHERE bot_configuration_id = $1
+`
+
+func (q *Queries) CountInterviewSessionsByBot(ctx context.Context, botConfigurationID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countInterviewSessionsByBot, botConfigurationID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createInterviewSession = `-- name: CreateInterviewSession :one
 
 INSERT INTO interview_sessions (

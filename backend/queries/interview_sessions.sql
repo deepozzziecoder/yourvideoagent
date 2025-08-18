@@ -79,3 +79,7 @@ RETURNING *;
 -- name: DeleteInterviewSession :exec
 DELETE FROM interview_sessions
 WHERE id = $1;
+
+-- name: CountInterviewSessionsByBot :one
+SELECT COUNT(*) FROM interview_sessions
+WHERE bot_configuration_id = $1;

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"time"
 
@@ -15,6 +16,16 @@ import (
 	db "github.com/theeufj/yourvideoagent/internal/database/sqlc"
 	"golang.org/x/crypto/bcrypt"
 )
+
+// getStripePriceID retrieves a Stripe price ID from environment variables based on plan
+func getStripePriceID(planSlug string) string {
+	envVar := fmt.Sprintf("STRIPE_PRICE_%s_MONTHLY", strings.ToUpper(planSlug))
+	if priceID := os.Getenv(envVar); priceID != "" {
+		return priceID
+	}
+	// Fallback to test price ID pattern
+	return fmt.Sprintf("price_test_%s_monthly", planSlug)
+}
 
 type AuthService struct {
 	queries        *db.Queries
@@ -50,7 +61,7 @@ type RegisterRequest struct {
 
 	// Billing details
 	PlanSlug     string `json:"plan_slug" validate:"required"`     // "starter", "professional", "enterprise"
-	BillingCycle string `json:"billing_cycle" validate:"required"` // "monthly" or "yearly"
+	BillingCycle string `json:"billing_cycle" validate:"required"` // "monthly" only
 
 	// Payment details
 	PaymentMethodID string         `json:"payment_method_id" validate:"required"` // Stripe payment method ID
@@ -128,9 +139,9 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*AuthR
 
 	// Validate billing cycle
 	log.Printf("🔍 AuthService: Validating billing cycle: %s", req.BillingCycle)
-	if req.BillingCycle != "monthly" && req.BillingCycle != "yearly" {
+	if req.BillingCycle != "monthly" {
 		log.Printf("❌ AuthService: Invalid billing cycle: %s", req.BillingCycle)
-		return nil, fmt.Errorf("billing cycle must be 'monthly' or 'yearly'")
+		return nil, fmt.Errorf("billing cycle must be 'monthly'")
 	}
 	log.Println("✅ AuthService: Billing cycle validated")
 
@@ -181,52 +192,24 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*AuthR
 	log.Println("💰 AuthService: Calculating pricing...")
 	var priceAmount int
 	var stripePriceID string
-	var isDevelopmentMode bool = false // Check if we're in development mode
 
-	if req.BillingCycle == "yearly" && plan.StripeYearlyPriceID != nil {
-		priceAmount = *plan.YearlyPriceCents
-		stripePriceID = *plan.StripeYearlyPriceID
-		// Check if this is a development test price ID
-		if strings.HasPrefix(stripePriceID, "price_test_") {
-			isDevelopmentMode = true
-		}
-		log.Printf("💰 AuthService: Using yearly pricing - Amount: %d cents, PriceID: %s", priceAmount, stripePriceID)
-	} else {
-		priceAmount = plan.MonthlyPriceCents
-		if plan.StripeMonthlyPriceID == nil {
-			// For development mode, use a test price ID
-			log.Printf("⚠️ AuthService: Monthly pricing not configured for plan %s, using development fallback", req.PlanSlug)
-			stripePriceID = fmt.Sprintf("price_test_%s_monthly", req.PlanSlug)
-			isDevelopmentMode = true
-			log.Printf("💰 AuthService: Using development fallback - Amount: %d cents, PriceID: %s", priceAmount, stripePriceID)
-		} else {
-			stripePriceID = *plan.StripeMonthlyPriceID
-			// Check if this is a development test price ID
-			if strings.HasPrefix(stripePriceID, "price_test_") {
-				isDevelopmentMode = true
-			}
-			log.Printf("💰 AuthService: Using monthly pricing - Amount: %d cents, PriceID: %s", priceAmount, stripePriceID)
-		}
-	}
+	// We only support monthly billing now
+	priceAmount = plan.MonthlyPriceCents
+	stripePriceID = getStripePriceID(req.PlanSlug)
+
+	log.Printf("💰 AuthService: Using monthly pricing - Amount: %d cents, PriceID: %s", priceAmount, stripePriceID)
 
 	// Create Stripe subscription
 	log.Printf("📋 AuthService: Creating Stripe subscription for customer %s with price %s", stripeCustomerID, stripePriceID)
 	var subscriptionID string
 
-	if isDevelopmentMode {
-		// In development mode with missing price IDs, create a fake subscription ID
-		log.Printf("🔧 AuthService: Development mode - creating fake subscription ID")
-		subscriptionID = fmt.Sprintf("sub_test_%s_%s", req.PlanSlug, stripeCustomerID[4:12]) // Use part of customer ID
-		log.Printf("✅ AuthService: Development subscription created: %s", subscriptionID)
-	} else {
-		var subErr error
-		subscriptionID, subErr = s.billingService.CreateStripeSubscription(ctx, stripeCustomerID, stripePriceID)
-		if subErr != nil {
-			log.Printf("❌ AuthService: Failed to create Stripe subscription: %v", subErr)
-			return nil, fmt.Errorf("failed to create Stripe subscription: %w", subErr)
-		}
-		log.Printf("✅ AuthService: Stripe subscription created: %s", subscriptionID)
+	// Create Stripe subscription
+	subscriptionID, err = s.billingService.CreateStripeSubscription(ctx, stripeCustomerID, stripePriceID)
+	if err != nil {
+		log.Printf("❌ AuthService: Failed to create Stripe subscription: %v", err)
+		return nil, fmt.Errorf("failed to create Stripe subscription: %w", err)
 	}
+	log.Printf("✅ AuthService: Stripe subscription created: %s", subscriptionID)
 
 	// Create organization with subscription details
 	log.Println("🏢 AuthService: Creating organization...")
@@ -332,7 +315,7 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*AuthR
 	log.Println("📧 AuthService: Sending email notifications...")
 	if s.emailService != nil {
 		// Send email verification first
-		verificationLink := fmt.Sprintf("https://app.yourvideoagent.com/auth/verify-email/%s", verificationToken)
+		verificationLink := fmt.Sprintf("https://yourvideoagent.com/auth/verify-email/%s", verificationToken)
 		log.Printf("📧 AuthService: Sending email verification to %s", req.Email)
 		err = s.emailService.SendEmailVerification(
 			ctx,
@@ -614,7 +597,7 @@ func (s *AuthService) RequestEmailVerification(ctx context.Context, userID strin
 	}
 
 	// Create verification link
-	verificationLink := fmt.Sprintf("https://app.yourvideoagent.com/auth/verify-email/%s", verificationToken)
+	verificationLink := fmt.Sprintf("https://yourvideoagent.com/auth/verify-email/%s", verificationToken)
 
 	// Send verification email
 	if s.emailService != nil {
@@ -666,7 +649,7 @@ func (s *AuthService) RequestPasswordReset(ctx context.Context, email string) er
 	}
 
 	// Create reset link
-	resetLink := fmt.Sprintf("https://app.yourvideoagent.com/auth/reset-password/%s", resetToken)
+	resetLink := fmt.Sprintf("https://yourvideoagent.com/reset-password/%s", resetToken)
 
 	// Send password reset email
 	if s.emailService != nil {

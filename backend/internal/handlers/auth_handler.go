@@ -398,9 +398,9 @@ func validateRegisterRequest(req services.RegisterRequest) error {
 		log.Println("❌ Validation failed: billing cycle is required")
 		return fmt.Errorf("billing cycle is required")
 	}
-	if req.BillingCycle != "monthly" && req.BillingCycle != "yearly" {
-		log.Printf("❌ Validation failed: billing cycle must be 'monthly' or 'yearly' (got %s)", req.BillingCycle)
-		return fmt.Errorf("billing cycle must be 'monthly' or 'yearly'")
+	if req.BillingCycle != "monthly" {
+		log.Printf("❌ Validation failed: billing cycle must be 'monthly' (got %s)", req.BillingCycle)
+		return fmt.Errorf("billing cycle must be 'monthly'")
 	}
 	if req.PaymentMethodID == "" {
 		log.Println("❌ Validation failed: payment method is required")

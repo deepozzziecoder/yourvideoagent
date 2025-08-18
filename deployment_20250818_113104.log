@@ -1,0 +1,55 @@
+[2025-08-18 11:31:04] Starting YourVideoAgent deployment to ubuntu@ec2-54-79-188-115.ap-southeast-2.compute.amazonaws.com for domain yourvideoagent.com...
+[2025-08-18 11:31:04] FORCE_SYNC is set to: true (true = always sync files regardless of checksums)
+[2025-08-18 11:31:04] Checking local requirements...
+[2025-08-18 11:31:04] Testing SSH connection...
+[2025-08-18 11:31:06] All requirements satisfied
+[2025-08-18 11:31:06] Cleaning up existing YourVideoAgent installations...
+[2025-08-18 11:31:06] Stopping existing YourVideoAgent services...
+[2025-08-18 11:31:07] Removing YourVideoAgent service files...
+[2025-08-18 11:31:09] Killing running YourVideoAgent processes...
+[2025-08-18 11:31:09] Warning: Some YourVideoAgent processes might still be running
+[2025-08-18 11:31:09] Removing YourVideoAgent project directory...
+[2025-08-18 11:31:10] Removing old YourVideoAgent nginx configurations...
+[2025-08-18 11:31:11] SSL certificates are managed by Cloudflare - skipping certificate cleanup
+[2025-08-18 11:31:11] YourVideoAgent cleanup completed
+[2025-08-18 11:31:11] Setting up checksum tracking directories...
+[2025-08-18 11:31:11] Executing on EC2: mkdir -p /home/ubuntu/yourvideoagent/.checksums/frontend /home/ubuntu/yourvideoagent/.checksums/backend
+[2025-08-18 11:31:11] Creating directory structure with proper permissions...
+[2025-08-18 11:31:11] Executing on EC2: 
+    # Create directories (only what's needed for production)
+    mkdir -p /home/ubuntu/yourvideoagent/backend /home/ubuntu/yourvideoagent/frontend/dist
+
+    # Add Ubuntu user to www-data group if not already
+    sudo usermod -a -G www-data ubuntu
+    
+    # Change ownership of project directory to ubuntu user
+    sudo chown -R ubuntu:ubuntu /home/ubuntu/yourvideoagent
+
+    # Set proper permissions for directories
+    chmod 755 /home/ubuntu/yourvideoagent
+    chmod 755 /home/ubuntu/yourvideoagent/backend
+    chmod 755 /home/ubuntu/yourvideoagent/frontend
+    chmod 755 /home/ubuntu/yourvideoagent/frontend/dist
+    
+    # Remove any development files that shouldn't be in production
+    sudo rm -f /home/ubuntu/yourvideoagent/frontend/vite.config.ts
+    sudo rm -f /home/ubuntu/yourvideoagent/frontend/package.json
+    sudo rm -f /home/ubuntu/yourvideoagent/frontend/tsconfig*.json
+    sudo rm -rf /home/ubuntu/yourvideoagent/frontend/src
+    sudo rm -rf /home/ubuntu/yourvideoagent/frontend/node_modules
+  
+[2025-08-18 11:31:12] Checking if dependencies are already installed...
+[2025-08-18 11:31:12] Executing on EC2: command -v nginx &> /dev/null
+[2025-08-18 11:31:13] Dependencies already installed, skipping installation
+[2025-08-18 11:31:13] Checking if Google Chrome is installed for video processing environment...
+[2025-08-18 11:31:13] Executing on EC2: command -v google-chrome &> /dev/null
+[2025-08-18 11:31:13] Google Chrome is already installed. Will not attempt reinstallation.
+[2025-08-18 11:31:13] Executing on EC2: 
+      CHROME_VERSION_OUTPUT=$(google-chrome --version 2>/dev/null || echo "Chrome: Not found or error")
+      echo "Current Google Chrome version: $CHROME_VERSION_OUTPUT"
+      CHROMEDRIVER_VERSION_OUTPUT=$(chromedriver --version 2>/dev/null || echo "ChromeDriver: Not found or error")
+      echo "Current ChromeDriver version: $CHROMEDRIVER_VERSION_OUTPUT"
+    
+[2025-08-18 11:31:15] Building frontend with production environment...
+[2025-08-18 11:31:26] Cross-compiling backend for Linux...
+[2025-08-18 11:31:26] ERROR: Failed to build backend locally

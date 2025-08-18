@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Search, Filter, Calendar, Clock, Bot, Brain, Eye } from 'lucide-react';
+import { FileText, Search, Filter, Calendar, Clock, Bot} from 'lucide-react';
 import { useInterviewSessions, useSessionInsights } from '../hooks/useInterview';
 import { format } from 'date-fns';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -42,11 +42,7 @@ const ReportsPage: React.FC = () => {
   // Extract sessions from the response
   const sessions: Session[] = Array.isArray(sessionsData) ? sessionsData : (sessionsData as any)?.sessions || [];
 
-  // Handler for opening insights modal
-  const handleViewInsights = (sessionId: string) => {
-    setSelectedSessionForInsights(sessionId);
-    setInsightsModalOpen(true);
-  };
+
 
   // Handler for closing insights modal
   const handleCloseInsights = () => {
@@ -327,15 +323,6 @@ const ReportsPage: React.FC = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end space-x-2">
-                          {/* AI Insights Button */}
-                          <button
-                            onClick={() => handleViewInsights(session.id)}
-                            className="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1 rounded text-sm font-medium border border-purple-700 flex items-center"
-                            title="View AI Insights"
-                          >
-                            <Brain className="w-3 h-3 mr-1" />
-                            Insights
-                          </button>
 
                           {/* Main Action Button */}
                           {session.status === 'completed' ? (

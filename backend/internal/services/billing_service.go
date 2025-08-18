@@ -373,7 +373,7 @@ func (bs *BillingService) CheckLowCredits(ctx context.Context, orgID uuid.UUID) 
 		}
 
 		if !recentAlert {
-			purchaseLink := fmt.Sprintf("https://app.yourvideoagent.com/billing?org=%s", orgID)
+			purchaseLink := fmt.Sprintf("https://yourvideoagent.com/billing?org=%s", orgID)
 			// Get the actual admin user ID for this organization
 			var adminUserID *uuid.UUID
 			var tempUserID uuid.UUID
@@ -487,7 +487,7 @@ func (bs *BillingService) sendLowCreditWarning(ctx context.Context, orgID uuid.U
 		return nil // Don't spam with warnings
 	}
 
-	purchaseLink := fmt.Sprintf("https://app.yourvideoagent.com/billing?org=%s", orgID)
+	purchaseLink := fmt.Sprintf("https://yourvideoagent.com/billing?org=%s", orgID)
 
 	if bs.emailService != nil {
 		// Get the actual admin user ID for this organization
@@ -538,7 +538,7 @@ func (bs *BillingService) sendUrgentCreditNotification(ctx context.Context, orgI
 		return nil // Don't spam with urgent notifications
 	}
 
-	purchaseLink := fmt.Sprintf("https://app.yourvideoagent.com/billing?org=%s&urgent=true", orgID)
+	purchaseLink := fmt.Sprintf("https://yourvideoagent.com/billing?org=%s&urgent=true", orgID)
 
 	if bs.emailService != nil {
 		// Send urgent notification using a different email type
@@ -671,7 +671,21 @@ func (bs *BillingService) UpdateOrganizationPlan(ctx context.Context, userID uui
 	return nil
 }
 
-// GetSubscriptionPlanBySlug retrieves a subscription plan by its slug
+// GetOrganizationIDByUserID returns the organization ID for a given user ID
+func (bs *BillingService) GetOrganizationIDByUserID(ctx context.Context, userID uuid.UUID) (uuid.UUID, error) {
+	var orgID uuid.UUID
+	err := bs.db.QueryRow(ctx, `
+		SELECT organization_id 
+		FROM users 
+		WHERE id = $1
+	`, userID).Scan(&orgID)
+
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("failed to find organization for user: %w", err)
+	}
+
+	return orgID, nil
+} // GetSubscriptionPlanBySlug retrieves a subscription plan by its slug
 func (bs *BillingService) GetSubscriptionPlanBySlug(ctx context.Context, slug string) (*SubscriptionPlan, error) {
 	query := `
 		SELECT id, name, slug, description, monthly_price_cents, yearly_price_cents,

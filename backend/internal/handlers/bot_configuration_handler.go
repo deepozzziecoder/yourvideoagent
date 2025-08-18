@@ -682,25 +682,64 @@ func (h *BotConfigurationHandler) DeleteBotConfiguration(w http.ResponseWriter, 
 		return
 	}
 
-	log.Printf("🗑️ DeleteBotConfiguration: organization_id: %s", orgID)
-
-	config, err := h.getBotConfigByOrgID(orgID)
+	vars := mux.Vars(r)
+	botID, err := uuid.Parse(vars["id"])
 	if err != nil {
+		log.Printf("❌ DeleteBotConfiguration: Invalid bot ID: %v", err)
+		http.Error(w, "Invalid bot ID", http.StatusBadRequest)
+		return
+	}
+
+	log.Printf("🗑️ DeleteBotConfiguration: organization_id: %s, bot_id: %s", orgID, botID)
+
+	// First, verify the bot belongs to this organization
+	config, err := h.getBotConfigByID(botID)
+	if err != nil {
+		log.Printf("❌ DeleteBotConfiguration: Failed to fetch bot configuration: %v", err)
 		http.Error(w, "Failed to fetch bot configuration", http.StatusInternalServerError)
 		return
 	}
-	if config == nil {
+	if config == nil || config.OrganizationID != orgID {
+		log.Printf("❌ DeleteBotConfiguration: Bot configuration not found or doesn't belong to organization")
 		http.Error(w, "Bot configuration not found", http.StatusNotFound)
 		return
 	}
 
+	// Check if bot has been used in interviews
+	sessionCount, err := h.getBotSessionCount(botID)
+	if err != nil {
+		log.Printf("❌ DeleteBotConfiguration: Failed to check interview sessions: %v", err)
+		http.Error(w, "Failed to check bot usage", http.StatusInternalServerError)
+		return
+	}
+
+	if sessionCount > 0 {
+		log.Printf("❌ DeleteBotConfiguration: Bot has %d associated interview sessions", sessionCount)
+		errorMsg := fmt.Sprintf("Cannot delete bot: This bot has been used in %d interview sessions. Please delete the associated interview sessions first, or contact support.", sessionCount)
+		w.WriteHeader(http.StatusConflict)
+		w.Write([]byte(errorMsg))
+		return
+	}
+
 	// Delete configuration
-	if err := h.deleteBotConfig(config.ID); err != nil {
-		log.Printf("Failed to delete bot configuration: %v", err)
+	if err := h.deleteBotConfig(botID); err != nil {
+		log.Printf("❌ DeleteBotConfiguration: Failed to delete bot configuration: %v", err)
+
+		// Check if it's a foreign key constraint error
+		if strings.Contains(err.Error(), "violates foreign key constraint") {
+			if strings.Contains(err.Error(), "interview_sessions") {
+				http.Error(w, "Cannot delete bot: This bot has been used in interviews. Please delete the associated interview sessions first, or contact support.", http.StatusConflict)
+				return
+			}
+			http.Error(w, "Cannot delete bot: This bot is referenced by other data. Please contact support.", http.StatusConflict)
+			return
+		}
+
 		http.Error(w, "Failed to delete bot configuration", http.StatusInternalServerError)
 		return
 	}
 
+	log.Printf("✅ DeleteBotConfiguration: Successfully deleted bot %s for organization %s", botID, orgID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -1336,6 +1375,19 @@ func (h *BotConfigurationHandler) updateBotConfig(configID uuid.UUID, req BotCon
 func (h *BotConfigurationHandler) deleteBotConfig(configID uuid.UUID) error {
 	ctx := context.Background()
 	return h.db.DeleteBotConfiguration(ctx, pgtype.UUID{Bytes: configID, Valid: true})
+}
+
+// getBotSessionCount returns the number of interview sessions associated with a bot
+func (h *BotConfigurationHandler) getBotSessionCount(botID uuid.UUID) (int64, error) {
+	ctx := context.Background()
+
+	// Use the generated sqlc method to count sessions
+	count, err := h.db.CountInterviewSessionsByBot(ctx, pgtype.UUID{Bytes: botID, Valid: true})
+	if err != nil {
+		return 0, fmt.Errorf("failed to count bot sessions: %w", err)
+	}
+
+	return count, nil
 }
 
 func (h *BotConfigurationHandler) testEmailConnection(configID uuid.UUID) bool {

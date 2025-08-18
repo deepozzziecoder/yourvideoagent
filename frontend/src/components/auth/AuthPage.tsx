@@ -295,6 +295,18 @@ export const AuthPage: React.FC = () => {
             </button>
           </div>
 
+          {!isRegisterMode && (
+            <div className="text-center">
+              <Link
+                to="/forgot-password"
+                className="text-indigo-600 hover:text-indigo-500 text-sm"
+                style={{ color: branding?.brandColors?.primary || '#3b82f6' }}
+              >
+                Forgot your password?
+              </Link>
+            </div>
+          )}
+
           <div className="text-center">
             <Link
               to={isRegisterMode ? '/login' : '/signup'}

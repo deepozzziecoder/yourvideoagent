@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useApiClient } from '../services/apiClient';
+import DemoModal from './DemoModal';
 
 interface PricingPlan {
   name: string;
@@ -15,6 +16,23 @@ interface PricingPlan {
 }
 
 const pricingPlans: PricingPlan[] = [
+  {
+    name: 'Starter Pack',
+    price: '$20',
+    description: 'Perfect for trying out our AI meeting analysis capabilities',
+    features: [
+      '5 sessions included',
+      'Full AI insights',
+      'Real-time transcription',
+      'All specialized bots',
+      'Email support',
+      'No monthly commitment',
+      'One-time purchase',
+      'Test before subscribing'
+    ],
+    stripeId: 'price_1Rx6sBENIiMIEcZBl6uTFAab', // Starter pack price ID from Stripe
+    credits: 5
+  },
   {
     name: 'Starter',
     price: '$75',
@@ -88,10 +106,14 @@ const creditPackages = [
 ];
 
 export const LandingPage: React.FC = () => {
-  const [email, setEmail] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const { tokens } = useAuth();
   const apiClient = useApiClient();
+  const [email, setEmail] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [demoModal, setDemoModal] = useState<{
+    isOpen: boolean;
+    botType: 'interview' | 'sales' | 'support' | 'meeting';
+  }>({ isOpen: false, botType: 'interview' });
   const navigate = useNavigate();
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -105,6 +127,14 @@ export const LandingPage: React.FC = () => {
     try {
       setIsLoading(true);
 
+      // Handle Enterprise "Contact Us" case (removed from plans but keeping logic for safety)
+      if (planId === 'contact-sales') {
+        // Open email client or redirect to contact form
+        window.location.href = 'mailto:sales@yourvideoagent.com?subject=Enterprise%20Plan%20Inquiry&body=Hi%2C%20I%27m%20interested%20in%20learning%20more%20about%20the%20Enterprise%20plan.%20Please%20contact%20me%20to%20discuss%20pricing%20and%20features.';
+        setIsLoading(false);
+        return;
+      }
+
       // Check if user is logged in
       if (!tokens) {
         // Redirect to signup with plan selection
@@ -112,10 +142,15 @@ export const LandingPage: React.FC = () => {
         return;
       }
 
+      // Determine success URL based on plan type
+      const successUrl = planId === 'price_1Rx6sBENIiMIEcZBl6uTFAab' 
+        ? `${window.location.origin}/dashboard?starter=true`
+        : `${window.location.origin}/dashboard?success=true`;
+
       // Create Stripe checkout session
       const response = await apiClient.post<{ url: string }>('/stripe/checkout-session', {
         priceId: planId,
-        successUrl: `${window.location.origin}/dashboard?success=true`,
+        successUrl: successUrl,
         cancelUrl: `${window.location.origin}/pricing?cancelled=true`
       });
 
@@ -179,7 +214,7 @@ export const LandingPage: React.FC = () => {
             <p className="mt-3 max-w-md mx-auto text-base text-gray-500 sm:text-lg md:mt-5 md:text-xl md:max-w-3xl">
               Transform your video meetings with live AI insights, specialized bots for every meeting type, and real-time 
               analysis that helps you make better decisions as conversations unfold. Perfect for interviews, sales calls, 
-              team meetings, support calls, and more.
+              team meetings, support calls, and more. Start with our $20 starter pack - 5 sessions to experience the full power of AI meeting intelligence.
             </p>
             <div className="mt-5 max-w-md mx-auto sm:flex sm:justify-center md:mt-8">
               <div className="rounded-md shadow">
@@ -187,16 +222,19 @@ export const LandingPage: React.FC = () => {
                   to="/signup"
                   className="w-full flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 md:py-4 md:text-lg md:px-10"
                 >
-                  Start Free Trial
+                  Get $20 Starter Pack
                 </Link>
               </div>
               <div className="mt-3 rounded-md shadow sm:mt-0 sm:ml-3">
-                <a
-                  href="#demo"
-                  className="w-full flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-blue-600 bg-white hover:bg-gray-50 md:py-4 md:text-lg md:px-10"
+                <button
+                  onClick={() => setDemoModal({ isOpen: true, botType: 'interview' })}
+                  className="w-full flex items-center justify-center px-8 py-3 border border-gray-300 text-base font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 md:py-4 md:text-lg md:px-10"
                 >
+                  <svg className="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
+                  </svg>
                   Watch Demo
-                </a>
+                </button>
               </div>
             </div>
           </div>
@@ -491,10 +529,15 @@ export const LandingPage: React.FC = () => {
               Deploy specialized AI bots optimized for different meeting types. Each bot comes with pre-configured 
               analysis goals and can be customized for your specific needs.
             </p>
+            <div className="mt-6">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+                👆 Click "See Demo" on any bot to watch it in action
+              </span>
+            </div>
           </div>
 
           <div className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
-            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
+            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-lg transition-all duration-300 border-2 border-transparent hover:border-blue-200">
               <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mx-auto mb-4">
                 <span className="text-white text-xl">💼</span>
               </div>
@@ -502,15 +545,21 @@ export const LandingPage: React.FC = () => {
               <p className="text-sm text-gray-600 mb-4">
                 Optimized for candidate evaluation, skill assessment, and cultural fit analysis.
               </p>
-              <div className="space-y-2 text-xs text-gray-500">
+              <div className="space-y-2 text-xs text-gray-500 mb-4">
                 <div>• Candidate evaluation metrics</div>
                 <div>• Skills assessment tracking</div>
                 <div>• Bias detection alerts</div>
                 <div>• Interview quality scoring</div>
               </div>
+              <button
+                onClick={() => setDemoModal({ isOpen: true, botType: 'interview' })}
+                className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+              >
+                🎬 See Demo
+              </button>
             </div>
 
-            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
+            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-lg transition-all duration-300 border-2 border-transparent hover:border-green-200">
               <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mx-auto mb-4">
                 <span className="text-white text-xl">💰</span>
               </div>
@@ -518,15 +567,21 @@ export const LandingPage: React.FC = () => {
               <p className="text-sm text-gray-600 mb-4">
                 Focused on deal progression, objection handling, and closing opportunities.
               </p>
-              <div className="space-y-2 text-xs text-gray-500">
+              <div className="space-y-2 text-xs text-gray-500 mb-4">
                 <div>• Buying signal detection</div>
                 <div>• Objection identification</div>
                 <div>• Next steps tracking</div>
                 <div>• Closing opportunity alerts</div>
               </div>
+              <button
+                onClick={() => setDemoModal({ isOpen: true, botType: 'sales' })}
+                className="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors font-medium text-sm"
+              >
+                🎬 See Demo
+              </button>
             </div>
 
-            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
+            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-lg transition-all duration-300 border-2 border-transparent hover:border-yellow-200">
               <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center mx-auto mb-4">
                 <span className="text-white text-xl">🛠️</span>
               </div>
@@ -534,15 +589,21 @@ export const LandingPage: React.FC = () => {
               <p className="text-sm text-gray-600 mb-4">
                 Designed for customer satisfaction, issue resolution, and support quality.
               </p>
-              <div className="space-y-2 text-xs text-gray-500">
+              <div className="space-y-2 text-xs text-gray-500 mb-4">
                 <div>• Issue categorization</div>
                 <div>• Resolution effectiveness</div>
                 <div>• Customer satisfaction tracking</div>
                 <div>• Escalation recommendations</div>
               </div>
+              <button
+                onClick={() => setDemoModal({ isOpen: true, botType: 'support' })}
+                className="w-full bg-yellow-600 text-white py-2 px-4 rounded-lg hover:bg-yellow-700 transition-colors font-medium text-sm"
+              >
+                🎬 See Demo
+              </button>
             </div>
 
-            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-md transition-shadow">
+            <div className="bg-gray-50 rounded-lg p-6 text-center hover:shadow-lg transition-all duration-300 border-2 border-transparent hover:border-purple-200">
               <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mx-auto mb-4">
                 <span className="text-white text-xl">👥</span>
               </div>
@@ -550,12 +611,18 @@ export const LandingPage: React.FC = () => {
               <p className="text-sm text-gray-600 mb-4">
                 General purpose bot for team meetings, planning sessions, and collaboration.
               </p>
-              <div className="space-y-2 text-xs text-gray-500">
+              <div className="space-y-2 text-xs text-gray-500 mb-4">
                 <div>• Action items extraction</div>
                 <div>• Decision point tracking</div>
                 <div>• Participation balance</div>
                 <div>• Meeting effectiveness</div>
               </div>
+              <button
+                onClick={() => setDemoModal({ isOpen: true, botType: 'meeting' })}
+                className="w-full bg-purple-600 text-white py-2 px-4 rounded-lg hover:bg-purple-700 transition-colors font-medium text-sm"
+              >
+                🎬 See Demo
+              </button>
             </div>
           </div>
 
@@ -567,7 +634,7 @@ export const LandingPage: React.FC = () => {
               to="/signup"
               className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
             >
-              Start Managing Your Bots
+              Get $20 Starter Pack
               <span className="ml-2">→</span>
             </Link>
           </div>
@@ -676,7 +743,7 @@ export const LandingPage: React.FC = () => {
               Choose your plan
             </h2>
             <p className="mt-3 max-w-4xl mx-auto text-xl text-gray-300 sm:mt-5 sm:text-2xl">
-              Start with our free trial. Upgrade anytime.
+              Start with our $20 starter pack. Upgrade anytime.
             </p>
           </div>
         </div>
@@ -719,7 +786,12 @@ export const LandingPage: React.FC = () => {
                                     {plan.price.replace('$', '')}
                                   </span>
                                 </span>
-                                <span className="text-xl font-medium text-gray-500">/month</span>
+                                {plan.name !== 'Starter Pack' && (
+                                  <span className="text-xl font-medium text-gray-500">/month</span>
+                                )}
+                                {plan.name === 'Starter Pack' && (
+                                  <span className="text-xl font-medium text-gray-500">one-time</span>
+                                )}
                               </>
                             )}
                           </div>
@@ -750,12 +822,19 @@ export const LandingPage: React.FC = () => {
                               onClick={() => handlePlanSelect(plan.stripeId)}
                               disabled={isLoading}
                               className={`block w-full text-center rounded-lg border border-transparent px-6 py-3 text-base font-medium ${
-                                plan.recommended
+                                plan.stripeId === 'contact-sales'
+                                  ? 'bg-purple-600 text-white hover:bg-purple-700 disabled:bg-purple-400'
+                                  : plan.name === 'Starter Pack'
+                                  ? 'bg-green-600 text-white hover:bg-green-700 disabled:bg-green-400'
+                                  : plan.recommended
                                   ? 'bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-400'
                                   : 'bg-gray-800 text-white hover:bg-gray-900 disabled:bg-gray-600'
                               } disabled:cursor-not-allowed`}
                             >
-                              {isLoading ? 'Processing...' : 'Start Free Trial'}
+                              {isLoading ? 'Processing...' : 
+                               plan.stripeId === 'contact-sales' ? 'Contact Sales' : 
+                               plan.name === 'Starter Pack' ? 'Buy Starter Pack' :
+                               'Start Subscription'}
                             </button>
                           </div>
                         </div>
@@ -838,10 +917,10 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-2xl mx-auto text-center py-16 px-4 sm:py-20 sm:px-6 lg:px-8">
           <h2 className="text-3xl font-extrabold text-white sm:text-4xl">
             <span className="block">Ready to get started?</span>
-            <span className="block">Start your free trial today.</span>
+            <span className="block">Get our $20 starter pack today.</span>
           </h2>
           <p className="mt-4 text-lg leading-6 text-blue-200">
-            Join thousands of companies already using YourVideoAgent to transform their meetings with real-time AI insights and specialized bots.
+            Join thousands of companies already using YourVideoAgent to transform their meetings with real-time AI insights and specialized bots. Start with 5 sessions for just $20.
           </p>
           <form onSubmit={handleSignup} className="mt-8 sm:flex justify-center">
             <label htmlFor="email-address" className="sr-only">
@@ -855,7 +934,7 @@ export const LandingPage: React.FC = () => {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-5 py-3 border border-transparent placeholder-gray-500 focus:ring-2 focus:ring-offset-2 focus:ring-offset-blue-600 focus:ring-white focus:border-white sm:max-w-xs rounded-md"
+              className="w-full px-5 py-3 border-2 border-white placeholder-white focus:ring-2 focus:ring-offset-2 focus:ring-offset-blue-600 focus:ring-white focus:border-white sm:max-w-xs rounded-md font-black text-gray-900"
               placeholder="Enter your email"
             />
             <div className="mt-3 rounded-md shadow sm:mt-0 sm:ml-3 sm:flex-shrink-0">
@@ -889,12 +968,32 @@ export const LandingPage: React.FC = () => {
             </a>
           </div>
           <div className="mt-8 md:mt-0 md:order-1">
-            <p className="text-center text-base text-gray-400">
-              &copy; 2025 YourVideoAgent. All rights reserved.
-            </p>
+            <div className="flex flex-col items-center md:items-start space-y-2">
+              <p className="text-center md:text-left text-base text-gray-400">
+                &copy; 2025 YourVideoAgent. All rights reserved.
+              </p>
+              <div className="flex space-x-6">
+                <a href="/privacy" className="text-sm text-gray-400 hover:text-gray-500">
+                  Privacy Policy
+                </a>
+                <a href="/terms" className="text-sm text-gray-400 hover:text-gray-500">
+                  Terms of Service
+                </a>
+                <a href="/sitemap" className="text-sm text-gray-400 hover:text-gray-500">
+                  Sitemap
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </footer>
+
+      {/* Demo Modal */}
+      <DemoModal
+        isOpen={demoModal.isOpen}
+        onClose={() => setDemoModal({ ...demoModal, isOpen: false })}
+        botType={demoModal.botType}
+      />
     </div>
   );
 };

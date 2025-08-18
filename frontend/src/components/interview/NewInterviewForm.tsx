@@ -99,16 +99,17 @@ const NewInterviewForm: React.FC = () => {
   }, []);
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <div className="card">
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Schedule New Interview</h2>
-          <p className="text-gray-600">Create a new interview session and configure the meeting details.</p>
+    <div className="w-full max-w-2xl mx-auto px-2 md:px-4">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        <div className="bg-gray-50 px-3 py-3 md:px-6 md:py-4 border-b border-gray-200">
+          <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-1">Schedule New Interview</h2>
+          <p className="text-sm md:text-base text-gray-600">Create a new interview session and configure the meeting details.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="p-3 md:p-6">
+          <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6">
           {/* Candidate Information */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6">
             <div>
               <label htmlFor="candidate_name" className="block text-sm font-medium text-gray-700 mb-2">
                 <User className="w-4 h-4 inline mr-1" />
@@ -120,7 +121,7 @@ const NewInterviewForm: React.FC = () => {
                 name="candidate_name"
                 value={formData.candidate_name}
                 onChange={handleInputChange}
-                className={`input-field ${formErrors.candidate_name ? 'border-red-500' : ''}`}
+                className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors ${formErrors.candidate_name ? 'border-red-500' : 'border-gray-300'}`}
                 placeholder="John Doe"
               />
               {formErrors.candidate_name && (
@@ -130,6 +131,7 @@ const NewInterviewForm: React.FC = () => {
 
             <div>
               <label htmlFor="candidate_email" className="block text-sm font-medium text-gray-700 mb-2">
+                <User className="w-4 h-4 inline mr-1" />
                 Candidate Email
               </label>
               <input
@@ -138,7 +140,7 @@ const NewInterviewForm: React.FC = () => {
                 name="candidate_email"
                 value={formData.candidate_email}
                 onChange={handleInputChange}
-                className={`input-field ${formErrors.candidate_email ? 'border-red-500' : ''}`}
+                className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors ${formErrors.candidate_email ? 'border-red-500' : 'border-gray-300'}`}
                 placeholder="john.doe@example.com"
               />
               {formErrors.candidate_email && (
@@ -159,7 +161,7 @@ const NewInterviewForm: React.FC = () => {
               name="position"
               value={formData.position}
               onChange={handleInputChange}
-              className={`input-field ${formErrors.position ? 'border-red-500' : ''}`}
+              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors ${formErrors.position ? 'border-red-500' : 'border-gray-300'}`}
               placeholder="Senior Software Engineer"
             />
             {formErrors.position && (
@@ -179,7 +181,7 @@ const NewInterviewForm: React.FC = () => {
               name="meeting_url"
               value={formData.meeting_url}
               onChange={handleInputChange}
-              className={`input-field ${formErrors.meeting_url ? 'border-red-500' : ''}`}
+              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors ${formErrors.meeting_url ? 'border-red-500' : 'border-gray-300'}`}
               placeholder="https://zoom.us/j/123456789 or https://meet.google.com/abc-def-ghi"
             />
             {formErrors.meeting_url && (
@@ -202,7 +204,7 @@ const NewInterviewForm: React.FC = () => {
               name="scheduled_at"
               value={formData.scheduled_at}
               onChange={handleInputChange}
-              className={`input-field ${formErrors.scheduled_at ? 'border-red-500' : ''}`}
+              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors ${formErrors.scheduled_at ? 'border-red-500' : 'border-gray-300'}`}
             />
             {formErrors.scheduled_at && (
               <p className="mt-1 text-sm text-red-600">{formErrors.scheduled_at}</p>
@@ -219,18 +221,18 @@ const NewInterviewForm: React.FC = () => {
           )}
 
           {/* Submit Button */}
-          <div className="flex justify-end space-x-4">
+          <div className="flex justify-end space-x-3 md:space-x-4">
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="btn-secondary"
+              className="inline-flex align-items-center justify-center px-3 py-2 md:px-4 border border-transparent rounded-lg text-sm font-medium text-white bg-gray-600 hover:bg-gray-700 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isPending}
-              className="btn-primary flex items-center space-x-2 disabled:opacity-50"
+              className="inline-flex items-center justify-center px-3 py-2 md:px-4 border border-transparent rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed space-x-2"
             >
               {isPending ? (
                 <>
@@ -245,7 +247,8 @@ const NewInterviewForm: React.FC = () => {
               )}
             </button>
           </div>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
   );

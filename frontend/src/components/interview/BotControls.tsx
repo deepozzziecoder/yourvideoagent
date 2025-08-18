@@ -96,129 +96,130 @@ const BotControls: React.FC<BotControlsProps> = ({ sessionId }) => {
   const statusInfo = getBotStatusInfo();
 
   return (
-    <div className="card">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-4">
-          {/* Bot Status */}
-          <div className="flex items-center space-x-2">
-            <div className={`w-3 h-3 rounded-full ${
-              statusInfo.color === 'green' ? 'bg-green-500 animate-pulse' :
-              statusInfo.color === 'yellow' ? 'bg-yellow-500 animate-pulse' :
-              statusInfo.color === 'blue' ? 'bg-blue-500' :
-              'bg-gray-300'
-            }`} />
-            <span className="text-sm font-medium text-gray-700">
-              {statusInfo.text}
-            </span>
-            {autoStartAttempted && currentSession?.meeting_url && (
-              <div title="Auto-start enabled">
-                <CheckCircle className="w-4 h-4 text-green-500" />
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-4">
+      <div className="p-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center space-x-4">
+            {/* Bot Status */}
+            <div className="flex items-center space-x-2">
+              <div className={`w-3 h-3 rounded-full ${
+                statusInfo.color === 'green' ? 'bg-green-500 animate-pulse' :
+                statusInfo.color === 'yellow' ? 'bg-yellow-500 animate-pulse' :
+                statusInfo.color === 'blue' ? 'bg-blue-500' :
+                'bg-gray-300'
+              }`} />
+              <span className="text-sm font-medium text-gray-700">
+                {statusInfo.text}
+              </span>
+              {autoStartAttempted && currentSession?.meeting_url && (
+                <div title="Auto-start enabled">
+                  <CheckCircle className="w-4 h-4 text-green-500" />
+                </div>
+              )}
+            </div>
+
+            {/* Recording Controls - Show manual controls only if auto-start wasn't attempted or failed */}
+            {(!autoStartAttempted || !currentSession?.meeting_url) && (
+              <div className="flex space-x-2">
+                {!isRecording ? (
+                  <button
+                    onClick={handleStartRecording}
+                    disabled={isStarting}
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex items-center space-x-2 disabled:opacity-50"
+                  >
+                    <Play className="w-4 h-4" />
+                    <span>{isStarting ? 'Starting...' : 'Start Recording'}</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleStopRecording}
+                    disabled={isStopping}
+                    className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex items-center space-x-2 disabled:opacity-50"
+                  >
+                    <Square className="w-4 h-4" />
+                    <span>{isStopping ? 'Stopping...' : 'Stop Recording'}</span>
+                  </button>
+                )}
               </div>
             )}
-          </div>
-
-          {/* Recording Controls - Show manual controls only if auto-start wasn't attempted or failed */}
-          {(!autoStartAttempted || !currentSession?.meeting_url) && (
-            <div className="flex space-x-2">
-              {!isRecording ? (
-                <button
-                  onClick={handleStartRecording}
-                  disabled={isStarting}
-                  className="btn-primary flex items-center space-x-2 disabled:opacity-50"
-                >
-                  <Play className="w-4 h-4" />
-                  <span>{isStarting ? 'Starting...' : 'Start Recording'}</span>
-                </button>
-              ) : (
+            
+            {/* Always show stop button when recording */}
+            {isRecording && (
+              <div className="flex space-x-2">
                 <button
                   onClick={handleStopRecording}
                   disabled={isStopping}
-                  className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200 flex items-center space-x-2 disabled:opacity-50"
+                  className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex items-center space-x-2 disabled:opacity-50"
                 >
                   <Square className="w-4 h-4" />
                   <span>{isStopping ? 'Stopping...' : 'Stop Recording'}</span>
                 </button>
-              )}
-            </div>
-          )}
-          
-          {/* Always show stop button when recording */}
-          {isRecording && (
-            <div className="flex space-x-2">
-              <button
-                onClick={handleStopRecording}
-                disabled={isStopping}
-                className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200 flex items-center space-x-2 disabled:opacity-50"
-              >
-                <Square className="w-4 h-4" />
-                <span>{isStopping ? 'Stopping...' : 'Stop Recording'}</span>
-              </button>
-            </div>
-          )}
+              </div>
+            )}
+          </div>
+
+          {/* Settings */}
+          <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
+            <Settings className="w-5 h-5" />
+          </button>
         </div>
 
-        {/* Settings */}
-        <button className="p-2 text-gray-400 hover:text-gray-600">
-          <Settings className="w-5 h-5" />
-        </button>
+        {/* Meeting URL Input */}
+        {showUrlInput && (
+          <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <div className="flex items-start space-x-2">
+              <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+              <div className="flex-1">
+                <h4 className="text-sm font-medium text-blue-900 mb-2">
+                  Meeting URL Required
+                </h4>
+                <input
+                  type="url"
+                  value={meetingUrl}
+                  onChange={(e) => setMeetingUrl(e.target.value)}
+                  placeholder="https://zoom.us/j/123456789 or https://meet.google.com/abc-def-ghi"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 mb-3"
+                />
+                <div className="flex space-x-2">
+                  <button
+                    onClick={handleStartRecording}
+                    disabled={!meetingUrl || isStarting}
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-3 rounded-lg text-sm disabled:opacity-50 transition-colors"
+                  >
+                    Start Recording
+                  </button>
+                  <button
+                    onClick={() => setShowUrlInput(false)}
+                    className="bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-3 rounded-lg text-sm transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Recording Stats */}
+        {isRecording && (
+          <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                <span className="text-sm font-medium text-green-900">
+                  AI Bot Active - Real-time analysis in progress
+                </span>
+              </div>
+              <div className="flex items-center space-x-4 text-sm text-green-700">
+                <div className="flex items-center space-x-1">
+                  <Mic className="w-4 h-4" />
+                  <span>Audio: Active</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-
-      {/* Meeting URL Input */}
-      {showUrlInput && (
-        <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <div className="flex items-start space-x-2">
-            <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />
-            <div className="flex-1">
-              <h4 className="text-sm font-medium text-blue-900 mb-2">
-                Meeting URL Required
-              </h4>
-              <input
-                type="url"
-                value={meetingUrl}
-                onChange={(e) => setMeetingUrl(e.target.value)}
-                placeholder="https://zoom.us/j/123456789 or https://meet.google.com/abc-def-ghi"
-                className="input-field w-full mb-3"
-              />
-              <div className="flex space-x-2">
-                <button
-                  onClick={handleStartRecording}
-                  disabled={!meetingUrl || isStarting}
-                  className="btn-primary text-sm disabled:opacity-50"
-                >
-                  Start Recording
-                </button>
-                <button
-                  onClick={() => setShowUrlInput(false)}
-                  className="btn-secondary text-sm"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Recording Stats */}
-      {isRecording && (
-        <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-              <span className="text-sm font-medium text-green-900">
-                Recording in progress
-              </span>
-            </div>
-            <div className="flex items-center space-x-4 text-sm text-green-700">
-              <div className="flex items-center space-x-1">
-                <Mic className="w-4 h-4" />
-                <span>Audio: Active</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      
     </div>
   );
 };

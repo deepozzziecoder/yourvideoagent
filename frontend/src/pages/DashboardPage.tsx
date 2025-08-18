@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Plus, Calendar, Users, Clock, Mic, CheckCircle, Bot } from 'lucide-react';
+import { Calendar, Users, Clock, Mic, CheckCircle, Bot } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useInterviewSessions } from '../hooks/useInterview';
 import { useBotConfigurations } from '../hooks/useBots';
@@ -199,13 +199,13 @@ const DashboardPage: React.FC = () => {
             <Mic className="mx-auto h-12 w-12 text-gray-400" />
             <h3 className="mt-4 text-lg font-medium text-gray-900">No video calls yet</h3>
             <p className="mt-2 text-sm text-gray-500 max-w-md mx-auto">
-              Create your first AI-powered video call recording. Your assistant will automatically join meetings, 
-              transcribe conversations, and provide insights during calls.
+              Configure your AI assistant to join existing meetings. Your bot will automatically join video calls, 
+              transcribe conversations, and provide real-time insights during interviews.
             </p>
             <div className="mt-6 space-y-2">
-              <Link to="/interview/new" className="btn-primary inline-flex items-center">
-                <Plus className="w-4 h-4 mr-2" />
-                Start Recording
+              <Link to="/dashboard/bots" className="inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-purple-700 transition-colors">
+                <Bot className="w-4 h-4 mr-2" />
+                Configure Bot
               </Link>
               <div className="text-xs text-gray-500">
                 Need help? <Link to="/dashboard/bots" className="text-blue-600 hover:text-blue-800">Set up your AI assistant first</Link>

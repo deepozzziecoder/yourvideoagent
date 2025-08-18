@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, Bell, Mic, Brain, Users, Eye, EyeOff, Palette, Upload } from 'lucide-react';
+import { Settings, Save, Bell, Mic, Brain,Palette, Upload } from 'lucide-react';
 import { useBranding } from '../contexts/BrandingContext';
 import BrandedLogo from '../components/branding/BrandedLogo';
 
@@ -60,7 +60,6 @@ const SettingsPage: React.FC = () => {
     geminiApiKey: '',
   });
 
-  const [showApiKeys, setShowApiKeys] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   // Update settings when branding changes
